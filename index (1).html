@@ -3274,10 +3274,11 @@ const er=new Error(r.status==401||r.status==403?'Cloudflare anahtarı reddedildi
 const x=j&&(j.result&&typeof j.result=='object'?j.result:j);if(!x)throw new Error('Boş yanıt alındı');
 return{ok:true,task:job.task,answer:x.answer!=null?String(x.answer):null,caption:x.caption!=null?String(x.caption):null,objects:Array.isArray(x.objects)?x.objects.slice(0,200):null,points:Array.isArray(x.points)?x.points.slice(0,200):null,finish_reason:x.finish_reason||null}}
 async function viaWorker(img,jobs){const r=await fetch(base(),{method:'POST',headers:{'Content-Type':'application/json',...(C.key?{'X-App-Key':C.key}:{})},body:JSON.stringify({image:img,jobs})});
-let j=null;try{j=await r.json()}catch(e){}
+let j=null;try{j=await r.json()}catch(e){throw new Error('Worker JSON parse hatası: '+e.message)}
 if(!r.ok){throw new Error((j&&(j.errors&&j.errors[0]&&j.errors[0].message||j.error))||'Worker hatası ('+r.status+')')}
-if(j&&j.success&&Array.isArray(j.results))return j.results;
-throw new Error('Worker yanıt formatı hatalı')}
+if(j&&j.success===true&&Array.isArray(j.results))return j.results;
+console.error('Worker beklenmeyen yanıt:',j);
+throw new Error('Worker yanıt formatı hatalı: '+(j?JSON.stringify(j).slice(0,200):'null'))}
 async function call(img,jobs){let last;
 for(let a=0;a<2;a++){const ac=new AbortController,t=setTimeout(()=>ac.abort(),70000);
 try{const rs=await Promise.all(jobs.map(j=>one(img,j,ac.signal).catch(e=>{if(e&&(e.name=='AbortError'||e.net||e.status==401||e.status==403||e.status==429))throw e;return{ok:false,task:j.task,error:e.message}})));
