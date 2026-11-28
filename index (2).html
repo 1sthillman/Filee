@@ -3343,8 +3343,13 @@ const jobs=[
 {task:'query',question:`What fraction of the crate's volume is occupied by ${my}? Answer with only a decimal number between 0 and 1.2.`,reasoning:false,max_tokens:30},
 {task:'query',question:'Is exactly one crate or box fully visible in this image? Answer yes or no.',reasoning:false,max_tokens:10}];
 if(P)jobs.push({task:'query',question:`Does this crate contain ${P}? Answer yes or no.`,reasoning:false,max_tokens:10});
-const rr=await call(G.img.url,jobs).then(a=>a.map(x=>x&&x.ok?x:null));
-return estimate(p,{f1:rr[0],f2:rr[1],f3:rr[2],view:rr[3],prod:rr[4]},P)}
+const raw=await call(G.img.url,jobs);console.log('[GV ham yanit]',JSON.stringify(raw));
+const rr=raw.map(x=>x&&x.ok?x:null);
+const dbg=raw.map(x=>x&&x.ok?('"'+String(x.answer).slice(0,50)+'"'):('HATA: '+((x&&x.error)||'yok'))).join(' | ');
+if(!rr.some(Boolean))throw new Error('Model hatası: '+((raw[0]&&raw[0].error)||'yanıt yok'));
+const res=estimate(p,{f1:rr[0],f2:rr[1],f3:rr[2],view:rr[3],prod:rr[4]},P);
+if(res&&res.fail)res.fail+=' [Model yanıtları: '+dbg+']';
+return res}
 
 /* --- Sevkiyat görünümü --- */
 function shipView(){const s=curShip(),pl=s&&curPal(s);let h=hd('Palet analizi',s?`${esc(pl?pl.name:'Palet')} için ürünleri fotoğraftan okuyun, onaylayın.`:'Açık sevkiyat yok');
