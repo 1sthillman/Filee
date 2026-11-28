@@ -3159,7 +3159,7 @@ const CF_ACC='c103591153239ebcd12f30812552c2ae';
 const CF_TOK=atob('Y2Z1dF90a2t2dGlER2ZLWERjOVJmTkVMQVE0eUt1b3JrZ1pjcXIyM2xidHhJYzViMDc4NDI=');
 const MODEL='@cf/moondream/moondream3.1-9B-A2B';
 const API='https://api.cloudflare.com/client/v4/accounts/'+CF_ACC+'/ai/run/'+MODEL;
-const DEF_URL='';
+const DEF_URL='https://small-mouse-72b1.kezibandagli3446.workers.dev';
 const CK='manav-gv-v1';
 let C={url:'',key:'',cal:{},hint:0};
 try{const o=JSON.parse(rd(CK)||'{}');if(o&&typeof o=='object'){if(typeof o.url=='string')C.url=o.url;if(typeof o.key=='string')C.key=o.key;if(o.cal&&typeof o.cal=='object')C.cal=o.cal;if(o.hint)C.hint=1}}catch(e){}
@@ -3273,8 +3273,11 @@ if(!r.ok||(j&&j.success===false)){const m=j&&j.errors&&j.errors[0]&&j.errors[0].
 const er=new Error(r.status==401||r.status==403?'Cloudflare anahtarı reddedildi. Anahtar süresi dolmuş veya yetkisiz olabilir':r.status==429?'Çok fazla istek. Bir dakika sonra deneyin':r.status==413?'Görsel çok büyük':(m?String(m).slice(0,200):'Sunucu hatası ('+r.status+')'));er.status=r.status;throw er}
 const x=j&&(j.result&&typeof j.result=='object'?j.result:j);if(!x)throw new Error('Boş yanıt alındı');
 return{ok:true,task:job.task,answer:x.answer!=null?String(x.answer):null,caption:x.caption!=null?String(x.caption):null,objects:Array.isArray(x.objects)?x.objects.slice(0,200):null,points:Array.isArray(x.points)?x.points.slice(0,200):null,finish_reason:x.finish_reason||null}}
-async function viaWorker(img,jobs){const r=await fetch(base()+'/analyze',{method:'POST',headers:{'Content-Type':'application/json',...(C.key?{'X-App-Key':C.key}:{})},body:JSON.stringify({image:img,jobs})});
-let j=null;try{j=await r.json()}catch(e){}if(r.ok&&j&&j.ok)return j.results;throw new Error((j&&j.error)||'Sunucu hatası ('+r.status+')')}
+async function viaWorker(img,jobs){const r=await fetch(base(),{method:'POST',headers:{'Content-Type':'application/json',...(C.key?{'X-App-Key':C.key}:{})},body:JSON.stringify({image:img,jobs})});
+let j=null;try{j=await r.json()}catch(e){}
+if(!r.ok){throw new Error((j&&(j.errors&&j.errors[0]&&j.errors[0].message||j.error))||'Worker hatası ('+r.status+')')}
+if(j&&j.success&&Array.isArray(j.results))return j.results;
+throw new Error('Worker yanıt formatı hatalı')}
 async function call(img,jobs){let last;
 for(let a=0;a<2;a++){const ac=new AbortController,t=setTimeout(()=>ac.abort(),70000);
 try{const rs=await Promise.all(jobs.map(j=>one(img,j,ac.signal).catch(e=>{if(e&&(e.name=='AbortError'||e.net||e.status==401||e.status==403||e.status==429))throw e;return{ok:false,task:j.task,error:e.message}})));
