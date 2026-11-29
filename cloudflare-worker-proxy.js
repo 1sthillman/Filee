@@ -1,9 +1,9 @@
 /**
- * Manav Görsel Analiz - Cloudflare Worker (Llama 3.2 Vision 11B)
+ * Manav Görsel Analiz - Cloudflare Worker (Llama 3.2 Vision 11B, ücretsiz Workers AI)
  * Kurulum: Settings > Bindings > Add > Workers AI, değişken adı: AI
- * (Token koda YAZILMAZ. Binding varsa anahtar gerekmez.)
- * İsteğe bağlı: ALLOWED_ORIGINS, APP_KEY
- * Binding yoksa yedek olarak Secret: CF_API_TOKEN kullanılır.
+ * İsteğe bağlı: ALLOWED_ORIGINS, APP_KEY. Yedek: Secret CF_API_TOKEN.
+ * v2: görsel istek başına bir kez çözülür (CPU tasarrufu), detect/caption Llama'ya uyarlandı,
+ *     Meta lisans "agree" adımı otomatik, sıcaklık 0 desteklenir.
  */
 const MODEL = "@cf/meta/llama-3.2-11b-vision-instruct";
 const ACCOUNT_ID = "c103591153239ebcd12f30812552c2ae";
@@ -12,7 +12,6 @@ const MAX_BODY_CHARS = 4_200_000;
 const MAX_JOBS = 8;
 const JOB_TIMEOUT_MS = 50_000;
 const TASKS = new Set(["query", "caption", "point", "detect"]);
-const CAPTION_LENGTHS = new Set(["short", "normal", "long"]);
 
 const hits = new Map();
 function rateLimited(ip, limit) {
@@ -53,21 +52,18 @@ const num = (v, lo, hi, d) => { v = Number(v); return Number.isFinite(v) ? Math.
 function cleanJob(j) {
   if (!j || typeof j !== "object") return null;
   const task = TASKS.has(j.task) ? j.task : "query";
-  const o = { task, stream: false, temperature: num(j.temperature, 0, 1, 0.2), top_p: num(j.top_p, 0.1, 1, 0.9) };
+  const o = { task, temperature: num(j.temperature, 0, 1, 0.1) };
   if (task === "query") {
     const q = String(j.question || "").trim().slice(0, 2000);
     if (!q) return null;
     o.question = q;
-    o.reasoning = j.reasoning === true;
-    o.max_tokens = Math.round(num(j.max_tokens, 16, 3000, 512));
+    o.max_tokens = Math.round(num(j.max_tokens, 8, 1500, 256));
   } else if (task === "caption") {
-    o.caption_length = CAPTION_LENGTHS.has(j.caption_length) ? j.caption_length : "normal";
-    o.max_tokens = Math.round(num(j.max_tokens, 16, 1500, 400));
+    o.max_tokens = Math.round(num(j.max_tokens, 16, 600, 200));
   } else {
     const t = String(j.target || "").trim().slice(0, 200);
     if (!t) return null;
     o.target = t;
-    o.max_objects = Math.round(num(j.max_objects, 1, 500, 100));
   }
   return o;
 }
@@ -76,35 +72,28 @@ function timeout(p, ms, ctl) {
   const to = new Promise((_, rej) => { t = setTimeout(() => { try { ctl && ctl.abort(); } catch {} rej(new Error("Model yanıt vermedi (zaman aşımı)")); }, ms); });
   return Promise.race([p, to]).finally(() => clearTimeout(t));
 }
+// Görseli bir kez bayt dizisine çevir (Workers AI Llama Vision girdisi)
+function toBytes(dataUrl) {
+  const bin = atob(dataUrl.slice(dataUrl.indexOf(",") + 1));
+  const out = new Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function promptOf(job) {
+  if (job.task === "query") return job.question;
+  if (job.task === "detect") return `Count how many separate ${job.target} are clearly visible in this image. Answer with only a whole number.`;
+  if (job.task === "caption") return "Describe this image in one or two short sentences.";
+  return null;
+}
 
-async function callModel(env, input) {
-  // Llama 3.2 için doğru format: image array + prompt
-  const isLlama = MODEL.includes("llama");
-  let payload = input;
-  
-  if (isLlama && input.question && input.image) {
-    // Base64 görselini byte array'e çevir
-    const base64Data = input.image.split(',')[1]; // "data:image/jpeg;base64," kısmını çıkar
-    const binaryString = atob(base64Data);
-    const bytes = new Uint8Array(binaryString.length);
-    for (let i = 0; i < binaryString.length; i++) {
-      bytes[i] = binaryString.charCodeAt(i);
-    }
-    
-    // Llama 3.2 formatı: image array + prompt
-    payload = {
-      image: Array.from(bytes),  // Uint8Array'i normal array'e çevir
-      prompt: input.question,    // "question" yerine "prompt"
-      max_tokens: input.max_tokens || 512,
-      temperature: input.temperature || 0.2
-    };
-  }
-  
-  // 1) Workers AI binding (önerilen, token gerekmez)
-  if (env.AI && typeof env.AI.run === "function") {
-    return await timeout(env.AI.run(MODEL, payload), JOB_TIMEOUT_MS);
-  }
-  // 2) Yedek: REST + Secret
+let agreed = false;
+async function ensureAgree(env) {
+  if (agreed || !(env.AI && typeof env.AI.run === "function")) return;
+  try { await env.AI.run(MODEL, { prompt: "agree" }); } catch {}
+  agreed = true;
+}
+async function callModel(env, payload) {
+  if (env.AI && typeof env.AI.run === "function") return await timeout(env.AI.run(MODEL, payload), JOB_TIMEOUT_MS);
   if (!env.CF_API_TOKEN) throw new Error("AI binding veya CF_API_TOKEN tanımlı değil");
   const ctl = new AbortController();
   const res = await timeout(
@@ -124,46 +113,33 @@ async function callModel(env, input) {
   }
   return j && j.result && typeof j.result === "object" ? j.result : j;
 }
-
-// Model yanıt alanı hangi adla gelirse gelsin "answer"a topla
-function normalize(r, task) {
-  // Llama 3.2 string döndürüyorsa direkt kullan
-  if (typeof r === "string") return { answer: r, caption: null, objects: null, points: null, finish_reason: null };
-  if (!r || typeof r !== "object") return { answer: null, caption: null, objects: null, points: null, finish_reason: null };
-  
-  const pick = (...ks) => { for (const k of ks) if (r[k] != null && r[k] !== "") return r[k]; return null; };
-  let answer = pick("answer", "response", "text", "output", "result", "description");
-  
-  // Nested obje ise içeriğini al
-  if (answer && typeof answer === "object") {
-    answer = answer.answer ?? answer.response ?? answer.text ?? answer.description ?? JSON.stringify(answer);
+function answerOf(r) {
+  if (typeof r === "string") return r;
+  if (!r || typeof r !== "object") return null;
+  for (const k of ["response", "answer", "text", "output", "result", "description"]) {
+    if (r[k] != null && r[k] !== "") return typeof r[k] === "object" ? JSON.stringify(r[k]) : String(r[k]);
   }
-  
-  return {
-    answer: answer != null ? String(answer) : null,
-    caption: r.caption != null ? String(r.caption) : null,
-    objects: Array.isArray(r.objects) ? r.objects.slice(0, 500) : null,
-    points: Array.isArray(r.points) ? r.points.slice(0, 500) : null,
-    finish_reason: r.finish_reason || null,
-  };
+  return null;
 }
 
-async function runOne(env, image, job) {
+async function runOne(env, bytes, job) {
+  const prompt = promptOf(job);
+  if (!prompt) return { ok: false, task: job.task, error: "Bu model '" + job.task + "' görevini desteklemiyor" };
+  const payload = { image: bytes, prompt, max_tokens: job.max_tokens || (job.task === "detect" ? 16 : 200), temperature: job.temperature };
   for (let a = 0; a < 2; a++) {
     try {
-      const r = await callModel(env, { ...job, image });
-      console.log("Model raw response:", JSON.stringify(r).slice(0, 500)); // DEBUG
+      const r = await callModel(env, payload);
       if (!r || (typeof r === "object" && typeof r.getReader === "function")) throw new Error("Beklenmeyen model yanıtı");
-      const n = normalize(r, job.task);
-      console.log("Normalized response:", JSON.stringify(n).slice(0, 300)); // DEBUG
-      if (job.task === "query" && n.answer == null) {
-        return { ok: false, task: job.task, error: "Boş yanıt. Ham: " + JSON.stringify(r).slice(0, 200) };
-      }
-      return { ok: true, task: job.task, ...n };
+      const ans = answerOf(r);
+      if (ans == null) return { ok: false, task: job.task, error: "Boş yanıt" };
+      const out = { ok: true, task: job.task, answer: ans.trim(), caption: job.task === "caption" ? ans.trim() : null, objects: null, points: null };
+      if (job.task === "detect") { const m = ans.match(/\d+/); out.count = m ? parseInt(m[0], 10) : null; }
+      return out;
     } catch (e) {
-      console.error("Model error:", e.message, e.status); // DEBUG
+      const msg = String((e && e.message) || e);
+      if (a === 0 && /agree/i.test(msg)) { agreed = false; await ensureAgree(env); continue; }
       const retry = a === 0 && (e.status === 429 || e.status >= 500);
-      if (!retry) return { ok: false, task: job.task, error: String((e && e.message) || e).slice(0, 300) };
+      if (!retry) return { ok: false, task: job.task, error: msg.slice(0, 300) };
       await new Promise((r) => setTimeout(r, 600));
     }
   }
@@ -171,12 +147,10 @@ async function runOne(env, image, job) {
 
 export default {
   async fetch(request, env) {
-    const url = new URL(request.url);
     const origin = request.headers.get("Origin") || "";
     const cors = corsFor(origin, env);
     if (request.method === "OPTIONS") return cors ? new Response(null, { status: 204, headers: cors }) : new Response(null, { status: 403 });
     if (cors === null) return json({ ok: false, error: "Bu siteye izin verilmemiş (ALLOWED_ORIGINS)" }, 403, {});
-
     if (request.method === "GET") {
       return json({ ok: true, model: MODEL, mode: env.AI ? "binding" : env.CF_API_TOKEN ? "token" : "YAPILANDIRILMAMIŞ", keyRequired: !!env.APP_KEY }, 200, cors);
     }
@@ -197,8 +171,10 @@ export default {
     const jobs = (Array.isArray(body.jobs) ? body.jobs : []).slice(0, MAX_JOBS).map(cleanJob).filter(Boolean);
     if (!jobs.length) return json({ ok: false, error: "Geçerli iş yok" }, 400, cors);
 
+    let bytes;
+    try { bytes = toBytes(image); } catch { return json({ ok: false, error: "Görsel çözülemedi" }, 400, cors); }
     const t0 = Date.now();
-    const results = await Promise.all(jobs.map((j) => runOne(env, image, j)));
+    const results = await Promise.all(jobs.map((j) => runOne(env, bytes, j)));
     if (results.every((r) => !r.ok)) return json({ ok: false, success: false, error: results[0].error || "Model hatası", results }, 502, cors);
     return json({ ok: true, success: true, model: MODEL, ms: Date.now() - t0, results }, 200, cors);
   },
