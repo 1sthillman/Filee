@@ -1,11 +1,11 @@
 /**
- * Manav Görsel Analiz - Cloudflare Worker (Moondream 3.1)
+ * Manav Görsel Analiz - Cloudflare Worker (Llama 3.2 Vision 11B)
  * Kurulum: Settings > Bindings > Add > Workers AI, değişken adı: AI
  * (Token koda YAZILMAZ. Binding varsa anahtar gerekmez.)
  * İsteğe bağlı: ALLOWED_ORIGINS, APP_KEY
  * Binding yoksa yedek olarak Secret: CF_API_TOKEN kullanılır.
  */
-const MODEL = "@cf/moondream/moondream3.1-9B-A2B";
+const MODEL = "@cf/meta/llama-3.2-11b-vision-instruct";
 const ACCOUNT_ID = "c103591153239ebcd12f30812552c2ae";
 const DEFAULT_ORIGINS = ["https://1sthillman.github.io"];
 const MAX_BODY_CHARS = 4_200_000;
@@ -78,9 +78,31 @@ function timeout(p, ms, ctl) {
 }
 
 async function callModel(env, input) {
+  // Llama 3.2 için doğru format: image array + prompt
+  const isLlama = MODEL.includes("llama");
+  let payload = input;
+  
+  if (isLlama && input.question && input.image) {
+    // Base64 görselini byte array'e çevir
+    const base64Data = input.image.split(',')[1]; // "data:image/jpeg;base64," kısmını çıkar
+    const binaryString = atob(base64Data);
+    const bytes = new Uint8Array(binaryString.length);
+    for (let i = 0; i < binaryString.length; i++) {
+      bytes[i] = binaryString.charCodeAt(i);
+    }
+    
+    // Llama 3.2 formatı: image array + prompt
+    payload = {
+      image: Array.from(bytes),  // Uint8Array'i normal array'e çevir
+      prompt: input.question,    // "question" yerine "prompt"
+      max_tokens: input.max_tokens || 512,
+      temperature: input.temperature || 0.2
+    };
+  }
+  
   // 1) Workers AI binding (önerilen, token gerekmez)
   if (env.AI && typeof env.AI.run === "function") {
-    return await timeout(env.AI.run(MODEL, input), JOB_TIMEOUT_MS);
+    return await timeout(env.AI.run(MODEL, payload), JOB_TIMEOUT_MS);
   }
   // 2) Yedek: REST + Secret
   if (!env.CF_API_TOKEN) throw new Error("AI binding veya CF_API_TOKEN tanımlı değil");
@@ -89,7 +111,7 @@ async function callModel(env, input) {
     fetch(`https://api.cloudflare.com/client/v4/accounts/${ACCOUNT_ID}/ai/run/${MODEL}`, {
       method: "POST",
       headers: { Authorization: "Bearer " + env.CF_API_TOKEN, "Content-Type": "application/json" },
-      body: JSON.stringify(input),
+      body: JSON.stringify(payload),
       signal: ctl.signal,
     }), JOB_TIMEOUT_MS, ctl);
   let j = null;
@@ -105,10 +127,18 @@ async function callModel(env, input) {
 
 // Model yanıt alanı hangi adla gelirse gelsin "answer"a topla
 function normalize(r, task) {
-  if (typeof r === "string") r = { answer: r };
+  // Llama 3.2 string döndürüyorsa direkt kullan
+  if (typeof r === "string") return { answer: r, caption: null, objects: null, points: null, finish_reason: null };
+  if (!r || typeof r !== "object") return { answer: null, caption: null, objects: null, points: null, finish_reason: null };
+  
   const pick = (...ks) => { for (const k of ks) if (r[k] != null && r[k] !== "") return r[k]; return null; };
-  let answer = pick("answer", "response", "text", "output", "result");
-  if (answer && typeof answer === "object") answer = answer.answer ?? answer.text ?? JSON.stringify(answer);
+  let answer = pick("answer", "response", "text", "output", "result", "description");
+  
+  // Nested obje ise içeriğini al
+  if (answer && typeof answer === "object") {
+    answer = answer.answer ?? answer.response ?? answer.text ?? answer.description ?? JSON.stringify(answer);
+  }
+  
   return {
     answer: answer != null ? String(answer) : null,
     caption: r.caption != null ? String(r.caption) : null,
@@ -122,13 +152,16 @@ async function runOne(env, image, job) {
   for (let a = 0; a < 2; a++) {
     try {
       const r = await callModel(env, { ...job, image });
+      console.log("Model raw response:", JSON.stringify(r).slice(0, 500)); // DEBUG
       if (!r || (typeof r === "object" && typeof r.getReader === "function")) throw new Error("Beklenmeyen model yanıtı");
       const n = normalize(r, job.task);
+      console.log("Normalized response:", JSON.stringify(n).slice(0, 300)); // DEBUG
       if (job.task === "query" && n.answer == null) {
         return { ok: false, task: job.task, error: "Boş yanıt. Ham: " + JSON.stringify(r).slice(0, 200) };
       }
       return { ok: true, task: job.task, ...n };
     } catch (e) {
+      console.error("Model error:", e.message, e.status); // DEBUG
       const retry = a === 0 && (e.status === 429 || e.status >= 500);
       if (!retry) return { ok: false, task: job.task, error: String((e && e.message) || e).slice(0, 300) };
       await new Promise((r) => setTimeout(r, 600));
