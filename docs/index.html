@@ -3396,10 +3396,11 @@ if(reads.length<3||sp0>12){const cu=await crop(G.img.url,{x1:.06,y1:.06,x2:.94,y
 if(reads.length<3)return anCnt(p);
 let m=median(reads),use=reads.length>=4?reads.filter(v=>Math.abs(v-m)<=30):reads;if(use.length<3)use=reads;
 const fill=median(use),spread=Math.max(...reads)-Math.min(...reads),w0=[];let bad=0;
-if(R[3]&&yn(R[3].answer)===false)w0.push('Kadrajda tek ve tam görünen bir kasa algılanmadı. Sonucu kontrol edin.');
+const noCrate=!!(R[3]&&yn(R[3].answer)===false);if(noCrate)w0.push('Kadrajda tek ve tam görünen bir kasa algılanmadı. Sonucu kontrol edin.');
 
 if(q){if(q.blur<12){w0.push('Fotoğraf bulanık görünüyor. Telefonu sabit tutup yeniden çekin.');bad=1}if(q.bright<45){w0.push('Fotoğraf çok karanlık. Daha aydınlık çekin.');bad=1}if(q.bright>225){w0.push('Fotoğraf aşırı parlak. Yansımasız çekin.');bad=1}}
 
+if(noCrate&&spread>25)return{fail:'Kasa net algılanamadı ve okumalar birbirini tutmuyor. Kasayı tam kadraja alıp yukarıdan tekrar çekin.'};
 return finish({direct:0,manual:0,fill:Math.round(fill),reads:reads.map(Math.round),spread:Math.round(spread),w0,q:bad},p)}
 
 /* --- Sevkiyat görünümü --- */
