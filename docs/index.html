@@ -3156,8 +3156,8 @@ window.QX={b45e,b45d,crc,pack,unpack,mkFrames,fitT,paint,parseF,feed,collect,pla
    Bu dosyada hiçbir gizli anahtar yoktur; anahtar ya da AI binding yalnızca Worker'dadır. */
 const DEF_URL='https://small-mouse-72b1.kezibandagli3446.workers.dev';
 const CK='manav-gv-v1';
-let C={url:'',key:'',cal:{},hint:0,pw:{},dep:{}};
-try{const o=JSON.parse(rd(CK)||'{}');if(o&&typeof o=='object'){if(typeof o.url=='string')C.url=o.url;if(typeof o.key=='string')C.key=o.key;if(o.cal&&typeof o.cal=='object')C.cal=o.cal;if(o.hint)C.hint=1;if(o.hist&&typeof o.hist=='object')C.hist=o.hist;if(o.crates&&typeof o.crates=='object')C.crates=o.crates;if(o.mdl&&typeof o.mdl=='object')C.mdl=o.mdl;if(o.pw&&typeof o.pw=='object')C.pw=o.pw;if(o.dep&&typeof o.dep=='object')C.dep=o.dep}}catch(e){}
+let C={url:'',key:'',cal:{},hint:0,pw:{},dep:{},lf:{}};
+try{const o=JSON.parse(rd(CK)||'{}');if(o&&typeof o=='object'){if(typeof o.url=='string')C.url=o.url;if(typeof o.key=='string')C.key=o.key;if(o.cal&&typeof o.cal=='object')C.cal=o.cal;if(o.hint)C.hint=1;if(o.hist&&typeof o.hist=='object')C.hist=o.hist;if(o.crates&&typeof o.crates=='object')C.crates=o.crates;if(o.mdl&&typeof o.mdl=='object')C.mdl=o.mdl;if(o.pw&&typeof o.pw=='object')C.pw=o.pw;if(o.dep&&typeof o.dep=='object')C.dep=o.dep;if(o.lf&&typeof o.lf=='object')C.lf=o.lf}}catch(e){}
 if(!C.url)C.url=DEF_URL;
 const keep=()=>{try{wr(CK,JSON.stringify(C))}catch(e){}};
 const base=()=>String(C.url||'').trim().replace(/\/+$/,'');
@@ -3370,28 +3370,31 @@ if(tb)return{g:tb,src:'tipik değer',q:.18};
 if(m)return{g:m,src:'yalnızca model tahmini',q:.3};
 return null}
 const ktOf=p=>CRD[String(p.id)]||'p'+p.id;
-function depthOf(p){const kt=ktOf(p),o=C.dep&&C.dep[kt];if(o&&o.v>0)return{v:o.v,src:'girdiğiniz'};const m={s16:16,s14:14}[kt];return m?{v:Math.round(m*.92*10)/10,src:'kasa adından türetildi'}:null}
+function depthOf(p){const kt=ktOf(p),o=C.dep&&C.dep[kt];if(o&&o.v>0)return{v:o.v,src:'girdiğiniz'};const m={s16:16,s14:14}[kt];if(m)return{v:Math.round(m*.92*10)/10,src:'kasa adından türetildi'};if(kt=='k')return{v:13,src:'küçük kasa için tahmini standart',weak:1};return null}
 /* kat sayısı: kasa tabanı görünüyorsa tek kat; aksi halde kasa iç derinliği / kat aralığı */
 function autoLayers(r,p){const ad=p.u=='adet';
 if(!r.crate)return{n:1,why:'Kasa görünmüyor: yalnızca görünen ürünler sayıldı (tek kat). Yığın derinse kat sayısını seçin.'};
 if(r.cov!=null&&(r.cov<.25||(r.cov<.45&&r.rimK!='full')))return{n:1,why:'Kasa tabanı görünüyor, yüzey dolu değil: tek kat.'};
+const lf=C.lf&&C.lf[p.id];
+if(lf&&lf.h&&lf.h.length){const K=median(lf.h),f=r.rimF||1,n=ad?K*f:(r.g>0?K*1000*f/r.g:1),mad=lf.h.length>1?median(lf.h.map(x=>Math.abs(x-K)))/K:.1;return{n:Math.round(n*100)/100,K:K*f,why:'Kat çarpanı '+lf.h.length+' tartımınızdan öğrenildi, derinlik girmenize gerek yok.',learned:lf.h.length,err:Math.max(.05,mad)}}
 const dp=depthOf(p);
-if(dp&&!ad&&r.g>0){const d=2*Math.cbrt(3*r.g/(4*Math.PI*.95)),pitch=PT[r.key]||.8*d,n=Math.max(1,Math.min(6,Math.round(dp.v*(r.rimF||1)/pitch)));return{n,why:'Kasa iç derinliği '+fmt(dp.v)+' cm ('+dp.src+') ÷ kat aralığı '+fmt(Math.round(pitch*10)/10)+' cm'}}
+if(dp&&!ad&&r.g>0){const d=2*Math.cbrt(3*r.g/(4*Math.PI*.95)),pitch=PT[r.key]||.8*d,n=Math.max(1,Math.min(6,Math.round(dp.v*(r.rimF||1)/pitch)));return{n,why:'Kasa iç derinliği '+fmt(dp.v)+' cm ('+dp.src+') ÷ kat aralığı '+fmt(Math.round(pitch*10)/10)+' cm',weak:dp.weak?1:0}}
 if(r.lq>=1&&r.lq<=6)return{n:Math.round(r.lq),why:'Kasa derinliği girilmediği için modelin kat tahmini kullanıldı (güvenilmez). Aşağıya derinliği girin.',weak:1};
 return{n:1,why:'Kasa derinliği bilinmiyor: tek kat sayıldı. Aşağıya derinliği girin.',weak:1}}
 function calc(r,p){const ad=p.u=='adet';
 r.hist=histOf(p.id);
 const al=autoLayers(r,p);r.layAuto=al.n;r.layWhy=al.why;r.layWeak=!!al.weak;
-r.layers=r.layMan||al.n;r.total=r.N*r.layers;
-r.raw=ad?r.total:(r.g>0?r.total*r.g/1000:0);r.prop=rd1(r.raw,ad);
-const cE=Math.max(.08,(r.rel||0)/2),lE=r.layMan?.04:r.layWeak?.35:(r.layers>1?.15:.08),gE=ad?0:(r.gq||.3),hw=Math.sqrt(cE*cE+lE*lE+gE*gE);
+r.layLearned=al.learned||0;r.layers=r.layMan||al.n;r.total=r.N*r.layers;
+const useK=!r.layMan&&al.K!=null;
+r.raw=useK?r.N*al.K:(ad?r.total:(r.g>0?r.total*r.g/1000:0));r.prop=rd1(r.raw,ad);
+const cE=Math.max(.08,(r.rel||0)/2),lE=r.layMan?.04:useK?al.err:r.layWeak?.35:(r.layers>1?.15:.08),gE=(ad||useK)?0:(r.gq||.3),hw=Math.sqrt(cE*cE+lE*lE+gE*gE);
 r.hw=hw;r.lo=rd1(r.raw*(1-hw),ad);r.hi=rd1(r.raw*(1+hw),ad);
 let c=hw<=.14?'h':hw<=.26?'m':'l';if(c=='h'&&!(r.hist&&r.hist.n>=3))c='m';r.conf=c;
 const w=(r.w0||[]).slice();
-if(!ad&&!(r.g>0))w.push('Tane ağırlığı bilinmiyor. Aşağıdaki alana bir ürünün ortalama gramını girin, sistem hatırlar.');
-if(r.layWeak)w.push('Kat sayısı güvenilir belirlenemedi. Kasa derinliğini girin ya da kat sayısını seçin.');
+if(!ad&&!(r.g>0)&&!useK)w.push('Tane ağırlığı bilinmiyor. Aşağıdaki alana bir ürünün ortalama gramını girin, sistem hatırlar.');
+if(r.layWeak)w.push('Kat sayısı henüz öğrenilmedi, tahmin edildi. Bu kasayı tartıp "tarttım" işaretleyin, sistem öğrenir.');
 if(r.agree!=null&&r.vals&&r.vals.length>1&&r.agree<.6)w.push('Sayım yöntemleri birbirinden farklı. Görünen adedi kontrol edip düzeltin.');
-if(!ad&&r.g>0&&r.gq>=.15)w.push('Tane ağırlığı yalnızca model ya da tipik değere dayanıyor. Bir kez tartıp işaretlerseniz gerçek ağırlığı öğrenir.');
+if(!ad&&!useK&&r.g>0&&r.gq>=.15)w.push('Tane ağırlığı yalnızca model ya da tipik değere dayanıyor. Bir kez tartıp işaretlerseniz gerçek ağırlığı öğrenir.');
 if(r.cb&&r.cov!=null&&r.cov>1.25)w.push('Ürün kutuları kasadan fazla yer kaplıyor, kasayı tam üstten çekmek sayımı iyileştirir.');
 if(!ad&&r.prop>80)w.push('Tek kasa için çok yüksek bir değer çıktı. Adedi ve kat sayısını kontrol edin.');
 r.warn=w;return r}
@@ -3412,17 +3415,18 @@ const one=!ad&&p.kg>0&&r.prop>0&&Math.abs(r.prop-p.kg)<=.1*p.kg&&r.conf!='l';
 const m=r.met||{},mt2=[['tespit',m.nf],['kasa kırpması',m.nc],['model sorusu',m.qf],['kırpmada soru',m.qc]].filter(x=>x[1]!=null).map(x=>x[0]+' '+x[1]).join(', ');
 return`<div class="gvres"><div class="gvl"><div><div class="mu">Görüntüden hesaplanan net ürün</div><div class="gvbig">${r.prop>0?f(r.prop):'-'}<small>${u}</small></div></div><span class="gvbadge ${r.conf}">Güven: ${cl}</span></div>
 ${r.prop>0?`<div class="mu">Makul aralık ${f(r.lo)} ile ${f(r.hi)} ${u}.</div>`:''}
-<div class="mu"><b>Hesap:</b> görünen ${r.N} × ${r.layers} kat = ${r.total} ${ad?'adet':'parça'}${ad?'':` × ${fmt(Math.round(r.g*10)/10)} g${r.g>0?` = ${kgv(r.raw)} kg`:''}`}.<br>Sayım yöntemleri: ${mt2||'-'}. ${r.crate?(r.cb?'Kasa algılandı.':'Kap algılandı.'):'Kasa yok, ürünler doğrudan sayıldı.'}</div>
+<div class="mu"><b>Hesap:</b> görünen ${r.N} × ${fmt(Math.round(r.layers*100)/100)} kat = ${fmt(Math.round(r.total))} ${ad?'adet':'parça'}${ad?'':` × ${fmt(Math.round(r.g*10)/10)} g${r.g>0?` = ${kgv(r.raw)} kg`:''}`}.<br>Sayım yöntemleri: ${mt2||'-'}. ${r.crate?(r.cb?'Kasa algılandı.':'Kap algılandı.'):'Kasa yok, ürünler doğrudan sayıldı.'}</div>
 <div class="gvl" style="gap:8px"><span class="mu">Görünen adet (yanlışsa düzeltin)</span><input class="in" id="gvN" type="number" min="1" step="1" inputmode="numeric" value="${r.N}" style="width:92px;text-align:center;font-weight:700"></div>
-<div><div class="mu">Kat sayısı: ${esc(r.layWhy)}</div><div class="cps" style="margin:6px 0">${[1,2,3,4,5].map(v=>`<button class="cp${r.layers==v?' on':''}" data-g="lay" data-v="${v}">${v==1?'1 kat':v+' kat'}</button>`).join('')}${r.layMan?`<button class="cp" data-g="layauto">Otomatik</button>`:''}</div></div>
+<div><div class="mu">Kat sayısı${r.layLearned&&!r.layMan?' (≈ ×'+fmt(Math.round(r.layers*100)/100)+')':''}: ${esc(r.layWhy)}</div><div class="cps" style="margin:6px 0">${[1,2,3,4,5].map(v=>`<button class="cp${r.layers==v?' on':''}" data-g="lay" data-v="${v}">${v==1?'1 kat':v+' kat'}</button>`).join('')}${r.layMan?`<button class="cp" data-g="layauto">Otomatik</button>`:''}</div></div>
 ${ad?'':`<div class="gvl" style="gap:8px"><span class="mu">Tane ağırlığı (g): ${esc(r.gsrc||'bilinmiyor')}</span><input class="in" id="gvG" type="number" min="1" step="any" inputmode="decimal" value="${r.g>0?Math.round(r.g*10)/10:''}" placeholder="g" style="width:92px;text-align:center"></div>`}
-${r.crate&&!ad?`<div class="gvl" style="gap:8px"><span class="mu">${esc(kn)} iç derinliği (cm)${dp?': '+esc(dp.src):''}</span><input class="in" id="gvD" type="number" min="1" step="any" inputmode="decimal" value="${dp?dp.v:''}" placeholder="cm" style="width:92px;text-align:center"></div>`:''}
+${r.crate&&!ad&&!r.layLearned?`<div class="gvl" style="gap:8px"><span class="mu">${esc(kn)} iç derinliği (cm, isteğe bağlı)${dp?': '+esc(dp.src):''}</span><input class="in" id="gvD" type="number" min="1" step="any" inputmode="decimal" value="${dp?dp.v:''}" placeholder="cm" style="width:92px;text-align:center"></div>`:''}
+${r.crate&&!r.layLearned&&!r.layMan?`<div class="mu">İlk 2-3 dolu kasayı tartıp "tarttım" işaretleyin: derinliği kendisi öğrenir, bir daha bir şey girmeniz gerekmez.</div>`:''}
 <div class="mu">${hnote(r)}</div>
 ${r.warn.map(w=>`<div class="gvwarn">${esc(w)}</div>`).join('')}
 <div><div class="mu" style="margin-bottom:6px">Onaylanacak miktar (${u}), gerekirse düzeltin</div><div class="gvl"><div class="st"><button data-g="dm" aria-label="Azalt">${I('minus',18)}</button><input class="in" id="gvV" type="number" step="any" min="0" inputmode="decimal" value="${r.prop>0?(ad?Math.round(r.prop):r.prop):''}" style="width:104px;text-align:center;font-weight:700"><button data-g="dp" aria-label="Artır">${I('plus',18)}</button></div><span class="mu">${u}</span></div></div>
-<label class="mu" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="gvW" class="gvck"> Bu miktarı teraziyle tarttım (sistem bu ürünün gerçek tane ağırlığını öğrenir)</label>
+<label class="mu" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="gvW" class="gvck"> Bu miktarı teraziyle tarttım (sistem kat çarpanını ve tane ağırlığını öğrenir)</label>
 <div class="acts" style="margin-top:2px"><button class="bt" data-g="ok" style="flex:1">Sayıma ekle</button>${one?`<button class="bt s" data-g="okc">1 koli olarak ekle</button>`:''}<button class="bt s" data-g="again">Yeniden analiz</button></div>
-${C.pw&&C.pw[p.id]?`<div style="text-align:center"><button class="gvlink" data-g="cal0">Bu ürünün öğrenilmiş tane ağırlığını sıfırla</button></div>`:''}</div>`}
+${(C.pw&&C.pw[p.id])||(C.lf&&C.lf[p.id])?`<div style="text-align:center"><button class="gvlink" data-g="cal0">Bu ürünün öğrenilmiş değerlerini sıfırla</button></div>`:''}</div>`}
 async function anFill(p){const E=ents(),rs=resolve(p.name,E),P=rs.e?rs.e.en[0]:null,key=pieceKey(p,P),ad=p.u=='adet',
 tgt=key=='vine tomato'?'tomato':key=='baby potato'?'potato':(key||'fruit or vegetable');
 const jA=[{task:'detect',target:'crate',max_objects:3},{task:'detect',target:tgt,max_objects:300},{task:'query',question:`Count the individual ${tgt} pieces that are visible in this image. Answer with only a whole number.`,reasoning:true,max_tokens:1200},{task:'query',question:'What are the produce items placed in or on? Answer with one or two words, such as crate, box, basket, table, plate or nothing.',reasoning:false,max_tokens:12}];
@@ -3445,7 +3449,11 @@ const iw=ad?-1:0,ir=ad?0:1,il=ad?1:2,mg=!ad&&b[iw]?numOf(b[iw].answer):null,lqv=
 let cov=null;if(cb&&items&&items.length)cov=items.reduce((s,x)=>s+x.ar,0)/cb.ar;
 const bq=bad0(qq),r={P,key,N:cs.N,vals:cs.vals,agree:cs.agree,rel:cs.rel,met:{nf,nc,qf,qc},crate:!!(cb||placed),cb:!!cb,cov,rimF:b[ir]?rimOf(b[ir].answer):1,rimK:b[ir]?rimK(b[ir].answer):null,lq:lqv!=null&&lqv>=1&&lqv<=6&&Math.round(lqv)==lqv?lqv:null,mg,w0:bq.w};
 setG(r,p);return calc(r,p)}
-function learnPw(p,r,v){if(p.u=='adet'||!(r.total>0))return;const g=v*1000/r.total;if(!(g>=3&&g<=8000))return;C.pw=C.pw||{};const o=C.pw[p.id]||(C.pw[p.id]={m:0,h:[]});o.h=o.h||[];o.h.push(Math.round(g*10)/10);while(o.h.length>12)o.h.shift();if(o.m>0&&o.h.length>=3)o.m=0;keep()}
+function learnW(p,r,v){if(!(r.N>0&&v>0))return;const ad=p.u=='adet',floor=r.crate&&r.cov!=null&&(r.cov<.25||(r.cov<.45&&r.rimK!='full'));
+/* kat sayısı kesin biliniyorsa (tek kat ya da sizin seçtiğiniz): gerçek tane ağırlığı öğrenilir */
+if(!ad&&(r.layMan||floor)){const g=v*1000/(r.N*(r.layMan||1));if(g>=3&&g<=8000){C.pw=C.pw||{};const o=C.pw[p.id]||(C.pw[p.id]={m:0,h:[]});o.h=o.h||[];o.h.push(Math.round(g*10)/10);while(o.h.length>12)o.h.shift();if(o.m>0&&o.h.length>=3)o.m=0;keep()}return}
+/* dolu kasada derinlik fotoğrafta görünmez: görünen ürün başına gerçek kilo öğrenilir (derinlik, dizilim, tane ağırlığı hepsi bunun içinde) */
+if(r.crate&&!r.layMan&&!floor){const K=v/r.N/(r.rimF||1);if(K>0){C.lf=C.lf||{};const o=C.lf[p.id]||(C.lf[p.id]={h:[]});o.h.push(Math.round(K*1000)/1000);while(o.h.length>12)o.h.shift();keep()}}}
 document.addEventListener('change',e=>{const t=e.target;try{if(!t||!t.id)return;const r=G.res,p=r&&!r.fail&&all().find(x=>x.id==G.pid);if(!p)return;
 if(t.id=='gvN'){const v=Math.max(1,Math.round(+t.value||0));r.N=v;calc(r,p);render()}
 else if(t.id=='gvG'){const v=parseFloat(String(t.value).replace(',','.'));if(v>0){C.pw=C.pw||{};const o=C.pw[p.id]||(C.pw[p.id]={m:0,h:[]});o.m=v;keep();setG(r,p);calc(r,p);render()}}
@@ -3493,7 +3501,7 @@ function approveCnt(kind){const p=all().find(x=>x.id==G.pid);if(!p||!G.res||G.re
 if(kind=='crate'){const c=cnt(p.id);setCnt(p.id,{crates:(c?c.crates:0)+1});msg=`${p.name}: +1 koli`}
 else{const el=$('#gvV');let v=parseFloat(String(el&&el.value).replace(',','.'));if(!(v>0))return toast('Miktar girin','e');if(ad)v=Math.round(v);else v=Math.round(v*100)/100;
 const c0=cnt(p.id),h=(c0&&c0.lh&&c0.lh.length?c0.lh:(c0&&c0.loose>0?[c0.loose]:[])).concat(v);setCnt(p.id,{loose:h.reduce((a,y)=>a+y,0),lh:h});
-{const wk=$('#gvW');if(wk&&wk.checked){recHist(p.id,r.prop,v);learnPw(p,r,v)}}
+{const wk=$('#gvW');if(wk&&wk.checked){recHist(p.id,r.prop,v);learnW(p,r,v)}}
 msg=`${p.name}: +${fmt(v)} ${u}`}
 fb(1);draw();const t=tot(cnt(p.id),p),from=G.from;shut();if(from=='prod')openProduct(p.id);toast(`${msg}, toplam ${fmt(t)} ${u}`)}
 
@@ -3602,7 +3610,7 @@ case'depth':G.depth=+v==2?2:1;render();break;case'lay':{const r=G.res,pp=all().f
 case'set':G.back=G.mode&&G.mode!='set'?G.mode:G.back;G.mode='set';render();break;
 case'back':{const m=G.back;G.back='';G.mode=m||'cnt';render();break}
 case'layauto':{const r=G.res,pp=all().find(x=>x.id==G.pid);if(r&&!r.fail&&pp){r.layMan=0;calc(r,pp)}render();break}case'setsave':saveSet();break;case'settest':testConn();break;
-case'cal0':if(G.pid){if(C.pw)delete C.pw[G.pid];keep();{const r=G.res,pp=all().find(x=>x.id==G.pid);if(r&&!r.fail&&pp){setG(r,pp);calc(r,pp)}}render();toast('Öğrenilmiş tane ağırlığı sıfırlandı')}break}}
+case'cal0':if(G.pid){if(C.pw)delete C.pw[G.pid];if(C.lf)delete C.lf[G.pid];keep();{const r=G.res,pp=all().find(x=>x.id==G.pid);if(r&&!r.fail&&pp){setG(r,pp);calc(r,pp)}}render();toast('Öğrenilmiş değerler sıfırlandı')}break}}
 catch(err){console.error(err);toast('Görsel analiz hatası','e')}});
 document.addEventListener('change',e=>{const t=e.target;try{
 if(t.id=='gvCam'||t.id=='gvGal'){const f=t.files&&t.files[0];t.value='';if(f)onFile(f);return}
