@@ -3353,7 +3353,6 @@ const jobs=[
 {task:'query',question:`Count the individual ${w} pieces that are visible in this image. Answer with only a whole number.`,reasoning:true,max_tokens:1200},
 {task:'query',question:`Estimate the average weight of one ${w} shown in this photo, in grams. Answer with only a number.`,reasoning:false,max_tokens:30},
 {task:'query',question:'Is a crate, box or container visible in this image? Answer yes or no.',reasoning:false,max_tokens:10}];
-if(P)jobs.push({task:'query',question:`Does this image contain ${P}? Answer yes or no.`,reasoning:false,max_tokens:10});
 const raw=await call(G.img.url,jobs);console.log('[GV ham yanit]',JSON.stringify(raw));
 const rr=raw.map(x=>x&&x.ok?x:null);
 if(!rr.some(Boolean))throw new Error('Model hatası: '+((raw[0]&&raw[0].error)||'yanıt yok'));
@@ -3365,7 +3364,7 @@ let g=null;if(!ad){const mg=rr[2]?numOf(rr[2].answer):null,tb=GT[P];g=mg&&mg>0&&
 if(!g)return{fail:'Ürün başına ağırlık tahmin edilemedi. Miktarı elle girin.'}}
 const warn0=[];
 if(rr[3]&&yn(rr[3].answer)===false)warn0.push('Kadrajda kasa görünmüyor. Sonucu kontrol edin.');
-if(P&&rr[4]&&yn(rr[4].answer)===false)warn0.push('Görseldeki ürün seçilen ürünle uyuşmuyor olabilir.');
+
 if(cs.length==2&&rel>.25)warn0.push(`İki sayım farklı: ${cs[0]} ve ${cs[1]}. Gerekirse miktarı elle düzeltin.`);
 if(cs.length==1)warn0.push('Sayım tek yöntemle yapıldı, güven düşük.');
 const r={direct:1,n:N,g:g?Math.round(g):0,counts:cs,base:ad?N:N*g/1000,hw:Math.max(.15,rel/2+.1),conf:cs.length==2&&rel<=.25?'m':'l',fill:0,reads:[],spread:0,warn0};
@@ -3389,7 +3388,6 @@ async function anFill(p){if(!(p.kg>0))return anCnt(p);
 const rs=resolve(p.name,ents()),P=rs.e?rs.e.en[0]:null;
 const FJ=[{task:'query',question:'Look at the crate. Estimate how full it is with produce, as a percentage from 0 to 100, where 100 means filled to the rim. Answer with only a number.',reasoning:false,max_tokens:12},{task:'query',question:'Is the crate empty, a quarter full, half full, three quarters full, or full? Answer with one phrase.',reasoning:false,max_tokens:12},{task:'query',question:'What fraction of the crate is filled with produce, from 0 to 1? Answer with only a number.',reasoning:false,max_tokens:12}];
 const j1=FJ.concat([{task:'query',question:'Is exactly one whole crate or container visible in this image? Answer yes or no.',reasoning:false,max_tokens:10}]);
-if(P)j1.push({task:'query',question:`Does this image contain ${P}? Answer yes or no.`,reasoning:false,max_tokens:10});
 G.stage='Kasa inceleniyor';const [q,raw]=await Promise.all([qual(G.img.url),call(G.img.url,j1)]);console.log('[GV ham yanit]',JSON.stringify(raw));
 const R=raw.map(x=>x&&x.ok?x:null),rd=a=>[pctNum(a[0]&&a[0].answer,0),pctWord(a[1]&&a[1].answer),pctNum(a[2]&&a[2].answer,1)].filter(v=>v!=null).map(v=>Math.min(120,Math.max(0,v)));
 let reads=rd(R);
@@ -3399,7 +3397,7 @@ if(reads.length<3)return anCnt(p);
 let m=median(reads),use=reads.length>=4?reads.filter(v=>Math.abs(v-m)<=30):reads;if(use.length<3)use=reads;
 const fill=median(use),spread=Math.max(...reads)-Math.min(...reads),w0=[];let bad=0;
 if(R[3]&&yn(R[3].answer)===false)w0.push('Kadrajda tek ve tam görünen bir kasa algılanmadı. Sonucu kontrol edin.');
-if(P&&R[4]&&yn(R[4].answer)===false)w0.push('Görseldeki ürün seçilen ürünle uyuşmuyor olabilir.');
+
 if(q){if(q.blur<12){w0.push('Fotoğraf bulanık görünüyor. Telefonu sabit tutup yeniden çekin.');bad=1}if(q.bright<45){w0.push('Fotoğraf çok karanlık. Daha aydınlık çekin.');bad=1}if(q.bright>225){w0.push('Fotoğraf aşırı parlak. Yansımasız çekin.');bad=1}}
 
 return finish({direct:0,manual:0,fill:Math.round(fill),reads:reads.map(Math.round),spread:Math.round(spread),w0,q:bad},p)}
