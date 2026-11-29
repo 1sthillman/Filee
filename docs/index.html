@@ -3297,7 +3297,7 @@ const conf=use.length>=3&&spread<=12?'h':use.length>=2&&spread<=25?'m':'l';
 const hw=Math.max(5,spread/2+3),lo=Math.max(0,fill-hw),hi=Math.min(115,fill+hw),f=Math.min(1.15,fill/100),ad=p.u=='adet',
 rawKg=f*p.kg,k=calF(p.id),adj=rawKg*k,rd1=x=>ad?Math.round(x):Math.round(x*10)/10;
 const warn=[];
-if(R.view&&R.view.ok&&yn(R.view.answer)===false)warn.push('Kadrajda tek ve tam görünen bir kasa algılanmadı. Sonucu kontrol edin.');
+if(R.view&&R.view.ok&&yn(R.view.answer)===false)warn.push('Görselde kasa algılanmadı. Sonucu kontrol edin.');
 if(P&&R.prod&&R.prod.ok&&yn(R.prod.answer)===false)warn.push('Görseldeki ürün seçilen ürünle uyuşmuyor olabilir.');
 if(fill<8)warn.push('Kasa neredeyse boş görünüyor.');
 if(spread>25)warn.push('Okumalar birbirinden farklı. Gerekirse miktarı elle düzeltin.');
@@ -3381,13 +3381,13 @@ function recHist(id,pred,fin){if(!(fin>0)||!(pred>=0))return;C.hist=C.hist||{};c
 function finish(r,p){const ad=p.u=='adet',k=calF(p.id),hs=histOf(p.id);r.k=k;r.raw=r.fill/100*p.kg;const cap=1.15*p.kg;
 let hw=Math.max(5,r.spread/2+3);if(hs)hw=Math.max(hw,hs.e*.8);
 r.prop=rd1(Math.min(cap,r.raw*k),ad);r.lo=rd1(Math.max(0,r.fill-hw)/100*p.kg*k,ad);r.hi=rd1(Math.min(cap,Math.min(115,r.fill+hw)/100*p.kg*k),ad);
-let s=r.manual?1:(r.reads.length>=3&&r.spread<=12?1:0);if(hs){if(hs.n>=5&&hs.e<=8)s++;else if(hs.e>20)s--}if(r.q)s=Math.min(s,1);if(s>=2&&!(hs&&hs.n>=5))s=1;s=Math.max(0,Math.min(2,s));
-r.conf=['l','m','h'][s];r.hist=hs;r.warn=(r.w0||[]).slice();if(r.fill<8)r.warn.push('Kasa neredeyse boş görünüyor.');if(r.spread>25)r.warn.push('Okumalar birbirinden farklı. Doluluğu aşağıdaki düğmelerle seçin.');return r}
-function lvl(v){const p=all().find(x=>x.id==G.pid),r=G.res;if(!p||!r||r.fail||r.direct||!(v>=0))return;r.fill=v;r.reads=[v];r.spread=0;r.manual=1;finish(r,p);render()}
+let s=r.manual?1:(r.reads.length>=3&&(r.agree!=null?r.agree>=.66:r.spread<=12)?1:0);if(hs){if(hs.n>=5&&hs.e<=8)s++;else if(hs.e>20)s--}if(r.q)s=Math.min(s,1);if(s>=2&&!(hs&&hs.n>=5))s=1;s=Math.max(0,Math.min(2,s));
+r.conf=['l','m','h'][s];r.hist=hs;r.warn=(r.w0||[]).slice();if(r.fill<8)r.warn.push('Kasa neredeyse boş görünüyor.');if(r.agree!=null?r.agree<.6:r.spread>25)r.warn.push('Okumalar birbirinden farklı. Doluluğu aşağıdaki düğmelerle seçin.');return r}
+function lvl(v){const p=all().find(x=>x.id==G.pid),r=G.res;if(!p||!r||r.fail||r.direct||!(v>=0))return;r.fill=v;r.reads=[v];r.spread=0;r.agree=1;r.manual=1;finish(r,p);render()}
 async function anFill(p){if(!(p.kg>0))return anCnt(p);
 const rs=resolve(p.name,ents()),P=rs.e?rs.e.en[0]:null;
 const FJ=[{task:'query',question:'Look at the crate. Estimate how full it is with produce, as a percentage from 0 to 100, where 100 means filled to the rim. Answer with only a number.',reasoning:false,max_tokens:12},{task:'query',question:'Is the crate empty, a quarter full, half full, three quarters full, or full? Answer with one phrase.',reasoning:false,max_tokens:12},{task:'query',question:'What fraction of the crate is filled with produce, from 0 to 1? Answer with only a number.',reasoning:false,max_tokens:12}];
-const j1=FJ.concat([{task:'query',question:'Is exactly one whole crate or container visible in this image? Answer yes or no.',reasoning:false,max_tokens:10}]);
+const j1=FJ.concat([{task:'query',question:'Is there a crate, box or container in this image? Answer yes or no.',reasoning:false,max_tokens:10}]);
 G.stage='Kasa inceleniyor';const [q,raw]=await Promise.all([qual(G.img.url),call(G.img.url,j1)]);console.log('[GV ham yanit]',JSON.stringify(raw));
 const R=raw.map(x=>x&&x.ok?x:null),rd=a=>[pctNum(a[0]&&a[0].answer,0),pctWord(a[1]&&a[1].answer),pctNum(a[2]&&a[2].answer,1)].filter(v=>v!=null).map(v=>Math.min(120,Math.max(0,v)));
 let reads=rd(R);
@@ -3396,12 +3396,13 @@ if(reads.length<3||sp0>12){const cu=await crop(G.img.url,{x1:.06,y1:.06,x2:.94,y
 if(reads.length<3)return anCnt(p);
 let m=median(reads),use=reads.length>=4?reads.filter(v=>Math.abs(v-m)<=30):reads;if(use.length<3)use=reads;
 const fill=median(use),spread=Math.max(...reads)-Math.min(...reads),w0=[];let bad=0;
-const noCrate=!!(R[3]&&yn(R[3].answer)===false);if(noCrate)w0.push('Kadrajda tek ve tam görünen bir kasa algılanmadı. Sonucu kontrol edin.');
+const noCrate=!!(R[3]&&yn(R[3].answer)===false);if(noCrate)w0.push('Görselde kasa algılanmadı. Sonucu kontrol edin.');
 
 if(q){if(q.blur<12){w0.push('Fotoğraf bulanık görünüyor. Telefonu sabit tutup yeniden çekin.');bad=1}if(q.bright<45){w0.push('Fotoğraf çok karanlık. Daha aydınlık çekin.');bad=1}if(q.bright>225){w0.push('Fotoğraf aşırı parlak. Yansımasız çekin.');bad=1}}
 
-if(noCrate&&spread>25)return{fail:'Kasa net algılanamadı ve okumalar birbirini tutmuyor. Kasayı tam kadraja alıp yukarıdan tekrar çekin.'};
-return finish({direct:0,manual:0,fill:Math.round(fill),reads:reads.map(Math.round),spread:Math.round(spread),w0,q:bad},p)}
+const agree=reads.filter(v=>Math.abs(v-m)<=15).length/reads.length;
+if(noCrate&&agree<.6)return{fail:'Kasa net algılanamadı ve okumalar birbirini tutmuyor. Kasayı tam kadraja alıp yukarıdan tekrar çekin.'};
+return finish({direct:0,manual:0,fill:Math.round(fill),reads:reads.map(Math.round),spread:Math.round(spread),agree,w0,q:bad},p)}
 
 /* --- Sevkiyat görünümü --- */
 function shipView(){const s=curShip(),pl=s&&curPal(s);let h=hd('Palet analizi',s?`${esc(pl?pl.name:'Palet')} için ürünleri fotoğraftan okuyun, onaylayın.`:'Açık sevkiyat yok');
