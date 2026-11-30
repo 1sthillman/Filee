@@ -3939,7 +3939,7 @@ setInterval(()=>{if(document.getElementById('nfb'))paint(1)},30000)})();
 /* ===== Saat asistanı: akıllı saat medya düğmesi ile sesli asistanı başlatır/durdurur (mevcut koda dokunmaz, ekleme olarak çalışır) ===== */
 (function () {
   'use strict';
-  const W = { on: 0, a: null, url: '', t: 0, last: '', src: '', ins: null, res: '', tst: null, stall: 0 };
+  const W = { on: 0, a: null, url: '', t: 0, last: '', src: '', ins: null, res: '', tst: null, stall: 0, bg: null, bgn: 0, bgErr: '', bgIn: '', fails: 0, idle: 0, warned: 0, sg: '' };
   const q = id => document.getElementById(id);
   const esc2 = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const tip = (m, e) => { try { toast(m, e) } catch (_) { } };
@@ -4009,6 +4009,7 @@ setInterval(()=>{if(document.getElementById('nfb'))paint(1)},30000)})();
     const AI = window.AI;
     if (!AI || !AI.A) { tip('Sesli asistan hazır değil', 'e'); render(); return }
     try { AI.A.on ? AI.stop() : AI.start() } catch (e) { console.error(e) }
+    setTimeout(sync, 80);
     try { navigator.vibrate && navigator.vibrate(60) } catch (_) { }
     render();
   }
@@ -4060,11 +4061,11 @@ setInterval(()=>{if(document.getElementById('nfb'))paint(1)},30000)})();
     const A = window.AI && window.AI.A, on = !!(A && A.on);
     const state = W.on ? (W.stall ? 'Duraklatıldı' : 'Hazır') : (U.wt ? 'Dokunuş bekliyor' : 'Kapalı');
     const hint = W.on ? 'Saatte medya düğmesine basınca asistan dinlemeye başlar, tekrar basınca durur.' : (U.wt ? 'Ekrana bir kez dokunun, tetikleyici kendiliğinden devreye girer.' : 'Açınca saatin medya düğmeleri asistanı yönetir.');
-    const ins = W.ins ? W.ins.map((d, i) => `<div class="ir"><span>${esc2(d.label || 'Mikrofon ' + (i + 1))}${/bluetooth|watch|band|wear|buds|headset|hands/i.test(d.label || '') ? '<span class="mu"> · Bluetooth</span>' : ''}</span><button type="button" class="bt s" data-wt="test" data-id="${esc2(d.deviceId)}">Test</button></div>`).join('') : '';
+    const ins = W.ins ? W.ins.map((d, i) => `<div class="ir"><span>${esc2(d.label || 'Mikrofon ' + (i + 1))}${/bluetooth|watch|band|wear|buds|headset|hands/i.test(d.label || '') ? '<span class="mu"> · Bluetooth</span>' : ''}</span><span style="display:flex;gap:6px"><button type="button" class="bt s" data-wt="use" data-id="${esc2(d.deviceId)}">${U.wtd === d.deviceId ? 'Seçili' : 'Kullan'}</button><button type="button" class="bt s" data-wt="test" data-id="${esc2(d.deviceId)}">Test</button></span></div>`).join('') : '';
     return `<div class="bx"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><span><b>Saat tetikleyici</b><small class="mu" style="display:block">${hint}</small></span><button type="button" class="sw" role="switch" data-wt="sw" aria-checked="${!!W.on}" aria-label="Saat tetikleyici"></button></div></div>
-<div class="bx"><h3>Durum</h3>${row('Tetikleyici', state)}${row('Medya oturumu', hasMS() ? 'Destekleniyor' : 'Desteklenmiyor')}${row('Ses döngüsü', W.a && !W.a.paused ? 'Çalışıyor' : 'Durdu')}${row('Sesli asistan', on ? 'Dinliyor' : 'Beklemede')}${row('Ekran', document.hidden ? 'Kapalı' : 'Açık')}${row('Son tetik', W.last ? W.last + ' · ' + esc2(W.src) : 'Henüz yok')}</div>
-<div class="bx"><h3>Mikrofon</h3><div class="mu">Saatin mikrofonunun telefona ulaşıp ulaşmadığını buradan sınayın.</div><div class="acts"><button type="button" class="bt s" data-wt="ins">Mikrofonları listele</button></div>${ins}<div class="lv" aria-hidden="true"><i id="wtl"></i></div><div class="mu" id="wtr" role="status" style="margin-top:8px">${esc2(W.res)}</div></div>
-<div class="bx"><div class="mu">Tarayıcı, ekran kapalıyken konuşma tanımayı askıya alır. Ekran kapalıyken saat düğmesine basarsanız dinleme sıraya alınır ve ekran açılınca başlar.</div></div>`;
+<div class="bx"><h3>Durum</h3>${row('Tetikleyici', state)}${row('Medya oturumu', hasMS() ? 'Destekleniyor' : 'Desteklenmiyor')}${row('Ses döngüsü', W.a && !W.a.paused ? 'Çalışıyor' : 'Durdu')}${row('Sesli asistan', on ? 'Dinliyor' : 'Beklemede')}${row('Ekran', document.hidden ? 'Kapalı' : 'Açık')}${row('Ekran kapalı dinleme', W.bg ? (W.fails >= 3 ? 'Kesintili' : 'Dinliyor') : (window.SpeechRecognition || window.webkitSpeechRecognition ? 'Beklemede' : 'Desteklenmiyor'))}${row('Kullanılan giriş', esc2(W.bgIn || 'Henüz açılmadı'))}${row('Ekran kapalıyken alınan komut', W.bgn)}${W.bgErr ? row('Son hata', esc2(W.bgErr)) : ''}${row('Son tetik', W.last ? W.last + ' · ' + esc2(W.src) : 'Henüz yok')}</div>
+<div class="bx"><h3>Mikrofon</h3><div class="mu">Saatin mikrofonunun telefona ulaşıp ulaşmadığını buradan sınayın.</div><div class="acts"><button type="button" class="bt s" data-wt="ins">Mikrofonları listele</button></div>${ins}<div class="ir"><span>Saat mikrofonunu tercih et<small class="mu" style="display:block">Bluetooth girişi varsa ekran kapalıyken onu kullanır.</small></span><button type="button" class="sw" role="switch" data-wt="wm" aria-checked="${!!U.wm}" aria-label="Saat mikrofonunu tercih et"></button></div><div class="lv" aria-hidden="true"><i id="wtl"></i></div><div class="mu" id="wtr" role="status" style="margin-top:8px">${esc2(W.res)}</div></div>
+<div class="bx"><div class="mu">Ekran kapalıyken saat düğmesine basınca asistan telefonun mikrofonunu ya da seçili Bluetooth girişini kullanır. Tarayıcı bunu sürdüremezse ekran açılınca dinleme kendiliğinden devam eder. Beş dakika komut gelmezse asistan kendini durdurur.</div></div>`;
   }
 
   function render() { const c = q('wtp'); if (c) c.innerHTML = body() }
@@ -4083,6 +4084,8 @@ setInterval(()=>{if(document.getElementById('nfb'))paint(1)},30000)})();
     else if (a === 'sw') { W.on ? disarm() : arm() }
     else if (a === 'ins') listInputs();
     else if (a === 'test') test(b.dataset.id);
+    else if (a === 'use') { U.wtd = U.wtd === b.dataset.id ? '' : b.dataset.id; U.wm = 0; su(); bgStop(); render() }
+    else if (a === 'wm') { U.wm = U.wm ? 0 : 1; if (U.wm) U.wtd = ''; su(); bgStop(); render() }
   }, true);
 
   document.addEventListener('visibilitychange', () => {
@@ -4105,6 +4108,112 @@ setInterval(()=>{if(document.getElementById('nfb'))paint(1)},30000)})();
     };
     addEventListener('click', auto, true);
   }
+
+  /* ===== Ekran kapalı dinleme motoru =====
+     Sesli asistanın kendi dinleyicisi sayfa gizlenince durur. Bu motor yalnızca saat tetikleyici açık,
+     asistan dinlemedeyken ve ekran kapalıyken çalışır; mikrofon izini kendisi açar, tanımayı o iz üzerinde
+     yürütür ve sonucu asistanın kendi sırasına (AI.run) verir. Ekran açılınca durur, asistan devralır. */
+  const SRX = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const BT = /bluetooth|watch|band|wear|buds|headset|hands/i;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const clock = () => new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const gum = id => navigator.mediaDevices.getUserMedia({ audio: Object.assign({ echoCancellation: true, noiseSuppression: true, autoGainControl: true }, id ? { deviceId: { ideal: id } } : {}) });
+
+  async function notify(t, b) {
+    try {
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg) reg.showNotification(t, { body: b, tag: 'wt', icon: 'icon-192.png' });
+    } catch (_) { }
+  }
+
+  async function openMic() {
+    let s = await gum('');
+    const cur = (s.getAudioTracks()[0].getSettings() || {}).deviceId;
+    let want = U.wtd || '';
+    if (U.wm) {
+      try {
+        const d = (await navigator.mediaDevices.enumerateDevices()).find(x => x.kind === 'audioinput' && BT.test(x.label || ''));
+        if (d) want = d.deviceId;
+      } catch (_) { }
+    }
+    if (want && want !== cur) {
+      try { const n = await gum(want); s.getTracks().forEach(t => t.stop()); s = n } catch (_) { }
+    }
+    W.bgIn = s.getAudioTracks()[0].label || 'Varsayılan mikrofon';
+    return s;
+  }
+
+  function session(me) {
+    return new Promise(async done => {
+      let r = null, got = 0, fin = 0;
+      const t0 = Date.now();
+      const end = () => {
+        if (fin) return; fin = 1; clearInterval(w);
+        try { r && r.abort() } catch (_) { }
+        W.fails = (got || Date.now() - t0 > 4000) ? 0 : W.fails + 1;
+        done();
+      };
+      const w = setInterval(() => { if (W.bg !== me || !document.hidden || window.AI.A.sp) end() }, 300);
+      try {
+        if (!me.s || !me.s.active) me.s = await openMic();
+        r = new SRX(); r.lang = 'tr-TR'; r.continuous = true; r.interimResults = false; r.maxAlternatives = 1;
+        r.onresult = e => {
+          for (let i = e.resultIndex; i < e.results.length; i++) {
+            const x = e.results[i]; if (!x.isFinal) continue;
+            const tx = x[0].transcript.trim(), A = window.AI.A, n = Date.now();
+            if (!tx || (tx === A.seen && n - A.seenT < 1500)) continue;
+            A.seen = tx; A.seenT = n; got = 1; W.bgn++; W.idle = n; W.last = clock(); W.src = 'Ekran kapalı komutu';
+            A.q = A.q.then(() => window.AI.run(tx, x[0].confidence)).catch(() => { });
+          }
+        };
+        r.onerror = e => {
+          W.bgErr = e.error || 'hata';
+          if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture') { me.dead = 1; end() }
+        };
+        r.onend = end;
+        try { r.start(me.s.getAudioTracks()[0]) } catch (_) { r.start() }
+      } catch (e) { W.bgErr = (e && e.name) || 'hata'; if (e && e.name === 'NotAllowedError') me.dead = 1; end() }
+    });
+  }
+
+  function bgStart() {
+    if (W.bg) return;
+    const me = W.bg = { s: null, dead: 0 };
+    W.fails = 0; W.idle = Date.now(); W.bgErr = ''; W.warned = 0;
+    (async () => {
+      while (W.bg === me && !me.dead) {
+        if (window.AI.A.sp) { await sleep(300); continue }
+        await session(me);
+        if (W.bg !== me) break;
+        await sleep(Math.min(200 * Math.pow(2, Math.min(W.fails, 5)), 5000));
+      }
+      if (W.bg === me && me.dead) { bgStop(); tip('Ekran kapalı dinleme için mikrofon izni gerekli', 'e') }
+    })();
+  }
+
+  function bgStop() {
+    const me = W.bg; W.bg = null;
+    if (me && me.s) { try { me.s.getTracks().forEach(t => t.stop()) } catch (_) { } }
+  }
+
+  function sync() {
+    const A = window.AI && window.AI.A;
+    const want = !!(W.on && A && A.on && document.hidden && SRX);
+    if (want && !W.bg) bgStart(); else if (!want && W.bg) bgStop();
+    if (W.bg && !W.warned && W.fails >= 6) {
+      W.warned = 1; W.bgErr = 'Tarayıcı arka planda tanımayı sürdürmüyor';
+      notify('Ekran kapalıyken dinlenemiyor', 'Ekranı açın; asistan dinlemeye orada devam eder.');
+    }
+    if (W.bg && Date.now() - W.idle > 300000) {
+      try { window.AI.stop() } catch (_) { }
+      bgStop(); notify('Asistan durdu', 'Beş dakika komut gelmedi. Saatten yeniden başlatın.');
+    }
+    const sg = [!!W.bg, W.fails, W.bgn, W.bgIn, W.bgErr, !!(A && A.on)].join('|');
+    if (sg !== W.sg) { W.sg = sg; render() }
+  }
+  setInterval(sync, 1000);
+  document.addEventListener('visibilitychange', sync);
 })();
 </script>
 </body></html>
