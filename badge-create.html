@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Badge Icon Creator</title></head>
+<body>
+<canvas id="c" width="72" height="72"></canvas>
+<script>
+const c = document.getElementById('c');
+const ctx = c.getContext('2d');
+
+// Badge: 72x72, yeşil arka plan + beyaz M harfi
+ctx.fillStyle = '#1D6B44';
+ctx.fillRect(0, 0, 72, 72);
+
+ctx.fillStyle = '#FFFFFF';
+ctx.font = 'bold 48px Arial';
+ctx.textAlign = 'center';
+ctx.textBaseline = 'middle';
+ctx.fillText('M', 36, 36);
+
+// Download link
+c.toBlob(blob => {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'badge-72.png';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  document.body.innerHTML += '<p>badge-72.png indirildi!</p>';
+});
+</script>
+</body>
+</html>

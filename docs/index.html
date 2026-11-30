@@ -2876,7 +2876,7 @@ const NF={t:0,reg:null,
 st(){return!('Notification'in window)?'unsupported':Notification.permission},
 async ask(){if(this.st()=='unsupported')return'unsupported';try{return await Notification.requestPermission()}catch(e){return this.st()}},
 async rg(){if(this.reg)return this.reg;try{if(!('serviceWorker'in navigator))return null;this.reg=await Promise.race([navigator.serviceWorker.ready,new Promise(z=>setTimeout(()=>z(null),1500))]);return this.reg}catch(e){return null}},
-async show(title,body,tag,id){if(this.st()!='granted')return false;const o={body,tag,icon:'icon-192.png',badge:'icon-192.png',vibrate:[200,100,200],renotify:true,requireInteraction:true,data:{id},actions:id?[{action:'done',title:'Yapıldı'},{action:'snooze',title:'10 dk ertele'}]:[]};try{const r=await this.rg();if(r){await r.showNotification(title,o);return true}}catch(e){}try{const n=new Notification(title,{body,tag,icon:'icon-192.png'});n.onclick=()=>{window.focus();n.close();if(id)NF.go(id,'open')};return true}catch(e){}return false},
+async show(title,body,tag,id){if(this.st()!='granted')return false;const o={body,tag,icon:'icon-192.png',badge:'badge-72.png',vibrate:[200,100,200],renotify:true,requireInteraction:true,data:{id},actions:id?[{action:'done',title:'Yapıldı'},{action:'snooze',title:'10 dk ertele'}]:[]};try{const r=await this.rg();if(r){await r.showNotification(title,o);return true}}catch(e){}try{const n=new Notification(title,{body,tag,icon:'icon-192.png'});n.onclick=()=>{window.focus();n.close();if(id)NF.go(id,'open')};return true}catch(e){}return false},
 beep(){try{const A=window.AudioContext||window.webkitAudioContext;if(!A)return;const c=new A(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=880;g.gain.setValueAtTime(.2,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+.6);o.start();o.stop(c.currentTime+.6);setTimeout(()=>{try{c.close()}catch(e){}},900)}catch(e){}},
 fire(it,late){const g=it.k=='g',title=g?(it.pr=='a'?'🔴 Acil görev':'Görev')+(it.prod?' · '+it.prod:''):'Hatırlatma',body=it.name+(it.who?' · '+it.who:'')+(late?' (planlanan '+dtx(it.due)+')':'');toast('⏰ '+title+': '+it.name,'e');try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}this.beep();try{if(U.snd&&window.speechSynthesis){const u=new SpeechSynthesisUtterance(title+': '+it.name);u.lang='tr-TR';speechSynthesis.speak(u)}}catch(e){}this.show(title,body,'t'+it.id,it.id)},
 arm(){clearTimeout(this.t);const n=Date.now();let m=0;D.items.forEach(it=>{if(it.st=='w'&&it.due&&!it.n&&it.due>n&&(!m||it.due<m))m=it.due});if(m)this.t=setTimeout(tick,Math.min(m-n+30,2147e6))},
@@ -3811,6 +3811,7 @@ document.addEventListener('click',e=>{if(LPQ.f&&Date.now()-LPQ.f<700&&e.target.c
 addEventListener('keydown',e=>{if(e.key=='Escape')fqX()});
 /* hatırlatma: sayfa açıkken sık kontrol; geri dönünce hemen */
 setInterval(tick,15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});addEventListener('focus',tick);
+window.__dTask=(n,d)=>{const t=task(n,d);NF.arm();return t};
 window.DEPO={silent,pkOpen,sqU,get SM(){return SM},voice,get D(){return D},dparse,add,run,fnd,readList,UD};
 nav();if(isD())draw();
 })();
@@ -3874,5 +3875,40 @@ let last='',busy=0;const tasks=()=>{const D=window.DEPO&&window.DEPO.D;return D?
 async function sync(){if(busy)return;busy=1;try{const NFx=window.__NF,C=window.__GV&&window.__GV.C,base=C&&String(C.url||'').replace(/\/+$/,'');if(!NFx||!base||!('PushManager'in window)||NFx.st()!='granted')return;const reg=await NFx.rg();if(!reg)return;let sub=await reg.pushManager.getSubscription();if(!sub){const k=(await(await fetch(base+'/push/key')).json()).key;sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:U8(k)})}
 const j=sub.toJSON(),h=await hx(j.endpoint),t=tasks();const r=await fetch(base+'/push/sub',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({h,sub:j,tasks:t})});if(r.ok){const sw=reg.active||navigator.serviceWorker.controller;sw&&sw.postMessage({type:'cfg',base,h});window.__pushOk=Date.now()}}catch(e){console.warn('push',e)}finally{busy=0}}
 setInterval(()=>{const D=window.DEPO&&window.DEPO.D;if(!D)return;const sg=JSON.stringify(tasks().map(x=>[x.id,x.due,x.title,x.body]))+(window.__NF?window.__NF.st():'');if(sg!==last){last=sg;sync()}},4000);window.__pushSync=sync})();
+</script>
+
+<script>
+/* ===== Bildirim paneli: izin + tanılama + kilitli ekran testi ===== */
+(function(){const NFx=()=>window.__NF,st=()=>NFx()?NFx().st():'unsupported',sa=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+let DG=null,DGt=0,asked=0;
+async function diag(){const r=[],ok=(t,v,h)=>r.push({t,v:!!v,h});
+ok('Güvenli bağlantı (https)',isSecureContext,'Siteyi https adresinden açın; http ile bildirim çalışmaz.');
+if(ios)ok('Ana ekrandan açılmış',sa(),'iPhone: Safari → Paylaş → Ana Ekrana Ekle, sonra uygulamayı oradan açın (iOS 16.4+).');
+ok('Tarayıcı desteği',('Notification'in window)&&('serviceWorker'in navigator)&&('PushManager'in window),ios?'Önce ana ekrana ekleyin.':'Chrome kullanın.');
+ok('Bildirim izni',st()=='granted',st()=='denied'?'İzin engellenmiş: telefon ayarlarından bu uygulamaya bildirim iznini açın.':'“Bildirimleri aç” düğmesine basın.');
+let reg=null,sub=null,swf=false,wk=false;try{reg=await navigator.serviceWorker.getRegistration()}catch(e){}
+try{const x=await fetch('sw.js',{cache:'no-store'});swf=x.ok&&/push/.test(await x.text())}catch(e){}
+ok('sw.js yüklü (push içeren)',swf,'sw.js dosyasını index.html ile aynı klasöre yükleyin.');
+ok('Servis çalışanı aktif',reg&&reg.active,'Sayfayı yenileyin; yine olmuyorsa sw.js eksiktir.');
+try{sub=reg&&await reg.pushManager.getSubscription()}catch(e){}
+const C=window.__GV&&window.__GV.C,base=C&&String(C.url||'').replace(/\/+$/,'');try{wk=base&&(await fetch(base+'/push/key')).ok}catch(e){}
+ok('Worker push kurulu (kilitli ekran için şart)',wk,'worker-push.js’i Worker’a ekleyin; adımlar dosyanın başında.');
+ok('Push aboneliği',sub,'İzin ve Worker tamam olunca otomatik oluşur.');
+ok('Sunucuyla eşleşti',window.__pushOk,'Bir görev ekleyince eşleşir.');return r}
+async function get(f){if(!f&&DG&&Date.now()-DGt<20000)return DG;DG=await diag();DGt=Date.now();return DG}
+const E=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function paint(f){const el=document.getElementById('nfb');if(!el)return;const r=await get(f),bad=r.filter(x=>!x.v),good=!bad.length,g=st()=='granted';
+el.className='bx';el.style.cssText='margin:10px 0;border-color:'+(good?'var(--g)':'var(--o,#c77d00)');
+el.innerHTML=`<div class="gvl"><div><b>${good?'🔔 Bildirimler hazır':'🔕 Bildirimler tam çalışmıyor'}</b><div class="mu">${good?'Kilitli ekranda da gelir.':bad.length+' adım eksik'}</div></div>${st()=='default'?'<button class="bt" data-nf="ask">Bildirimleri aç</button>':g?'<button class="bt s gvsm" data-nf="test">Test</button>':''}</div>
+<details${good?'':' open'} style="margin-top:8px"><summary class="mu" style="cursor:pointer">Durum ve eksikler</summary>${r.map(x=>`<div class="mu" style="margin-top:6px">${x.v?'✅':'❌'} <b>${E(x.t)}</b>${x.v?'':'<br>'+E(x.h)}</div>`).join('')}<div class="acts" style="margin-top:10px"><button class="bt s" data-nf="lock"${g?'':' disabled'}>Kilitli ekran testi (1 dk)</button><button class="bt s" data-nf="re">Yenile</button></div></details>`}
+const put=()=>{const d=document.querySelector('#v .dpg .hero');if(d&&!document.getElementById('nfb')){d.insertAdjacentHTML('afterend','<div id="nfb"></div>');paint()}};
+const v=document.getElementById('v');if(v)new MutationObserver(put).observe(v,{childList:true});put();
+document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-nf]');
+if(!b){if(!asked&&st()=='default'&&e.target.closest&&e.target.closest('.dpg')){asked=1;try{await NFx().ask()}catch(x){}window.__pushSync&&window.__pushSync();paint(1)}return}
+const a=b.dataset.nf;if(a=='ask'){asked=1;await NFx().ask();window.__pushSync&&window.__pushSync();paint(1)}
+else if(a=='test'){const ok=await NFx().show('Test bildirimi','Bildirimler çalışıyor ✅','test',0);toast(ok?'Test gönderildi':'Bildirim gösterilemedi','e')}
+else if(a=='lock'){window.__dTask('Kilitli ekran testi',Date.now()+70000);window.__pushSync&&window.__pushSync();toast('Şimdi telefonu kilitleyin: 1-2 dk içinde bildirim gelmeli')}
+else if(a=='re')paint(1)},true);
+setInterval(()=>{if(document.getElementById('nfb'))paint(1)},30000)})();
 </script>
 </body></html>
