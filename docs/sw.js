@@ -27,3 +27,11 @@ self.addEventListener('notificationclick',e=>{const n=e.notification,d=n.data||{
    await clients.openWindow('./?task='+encodeURIComponent(d.id)+'&act='+a);return}
 
   if(cl.length){try{await cl[0].focus()}catch(_){}}else await clients.openWindow('./')})())});
+
+self.addEventListener('message',e=>{const d=e.data||{};if(d.type=='cfg')e.waitUntil(caches.open('cfg').then(c=>c.put('cfg',new Response(JSON.stringify(d)))))});
+
+self.addEventListener('push',e=>e.waitUntil((async()=>{let list=[];try{const c=await(await caches.open('cfg')).match('cfg'),cfg=c&&await c.json();if(cfg)list=(await(await fetch(cfg.base+'/push/due?h='+cfg.h)).json()).list||[]}catch(_){}
+
+if(!list.length)list=[{title:'Hatırlatma',body:'Bekleyen görevin var',id:''}];
+
+for(const x of list)await self.registration.showNotification(x.title,{body:x.body,tag:'t'+x.id,icon:'icon-192.png',badge:'icon-192.png',vibrate:[200,100,200],requireInteraction:true,renotify:true,data:{id:x.id},actions:[{action:'done',title:'Yapıldı'},{action:'snooze',title:'10 dk ertele'}]})})()));
