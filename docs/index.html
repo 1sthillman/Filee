@@ -3256,7 +3256,7 @@ const V=[
 ['sarimsak',['garlic']],['tatli patates',['sweet potato']],['patates',['potato'],['tatli']],['havuc',['carrot']],
 ['elma',['apple','green apple','red apple']],['armut',['pear']],['ayva',['quince']],['portakal',['orange']],
 ['mandalina',['mandarin','tangerine','clementine','satsuma']],['limon',['lemon']],['greyfurt',['grapefruit']],
-['muz',['banana']],['uzum',['grape','grapes']],['cilek',['strawberry']],['karpuz',['watermelon']],['kavun',['melon','cantaloupe','honeydew']],
+['muz',['banana']],['uzum',['grape','grapes']],['altin cilek',['physalis','golden berry','cape gooseberry']],['cilek',['strawberry'],['altin']],['karpuz',['watermelon']],['kavun',['melon','cantaloupe','honeydew']],
 ['seftali',['peach']],['nektarin',['nectarine']],['kayisi',['apricot']],['kiraz',['cherry']],['visne',['sour cherry']],['erik',['plum']],
 ['nar',['pomegranate']],['kivi',['kiwi','kiwi fruit']],['hurma',['persimmon','date']],['incir',['fig']],['ananas',['pineapple']],
 ['mango',['mango']],['avokado',['avocado']],['hindistan cevizi',['coconut']],['ceviz',['walnut'],['hindistan']],['kestane',['chestnut']],
@@ -3380,6 +3380,16 @@ const PT={cucumber:4.5,eggplant:6,carrot:3.5,zucchini:5,banana:3.5,corn:6,leek:4
 const OVR=[[/kokteyl|cherry/,'cherry tomato'],[/salkim/,'vine tomato'],[/mini patates/,'baby potato']];
 const rd1=(x,ad)=>ad?Math.round(x):Math.round(x*10)/10;
 const numOf=a=>{const m=String(a==null?'':a).replace(',','.').match(/\d+(?:\.\d+)?/);return m?parseFloat(m[0]):null};
+/* ---------- paketli ürün: sayılan birim ürün değil paket / şişe / demet ---------- */
+const PKU=[
+[/\bml\b|\bsuyu\b/,{k:'bottle',t:'bottle',u:'şişe'}],
+[/\d+\s*(?:g|gr|kg)\b|\bpaket\b|\d+'?lu\b/,{k:'pack',t:'package',u:'paket'}],
+[/maydanoz|dereotu|semizotu|\bnane\b|\broka\b|\btere\b|\btaze\b/,{k:'bunch',t:'bunch',u:'demet'}]];
+function packOf(p){if(!p||p.u!='adet')return null;const n=nz(p.name);for(const [re,o] of PKU)if(re.test(n))return o;return null}
+function packQ(o){if(o.k=='bunch')return 'Count the separate bunches (bundles of herbs or leafy greens tied or banded together) in this image. Count each bunch once, not single leaves or stems. Answer with only a whole number.';
+if(o.k=='bottle')return 'Count the individual bottles in this image. Count each bottle once and ignore the fruit pictured on the labels. Answer with only a whole number.';
+return 'Count the separate retail packages (small boxes, trays, punnets, clamshells, transparent containers or bags) in this image. Count each package once. Do not count the produce inside a package and do not count the large outer shipping carton. Answer with only a whole number.'}
+function gridOf(a){const s=String(a==null?'':a);const m=s.match(/(\d+)\s*(?:x|×|\*|by)\s*(\d+)/i)||s.match(/(\d+)\s*rows?\D+(\d+)\s*col/i);if(!m)return null;const v=(+m[1])*(+m[2]);return v>=1&&v<=400?v:null}
 const CONT=/crate|box|basket|container|tray|carton|bucket|\bbin\b|\bcase\b/i;
 /*ENGINE-START*/
 function iou(a,b){const x1=Math.max(a.x1,b.x1),y1=Math.max(a.y1,b.y1),x2=Math.min(a.x2,b.x2),y2=Math.min(a.y2,b.y2),i=Math.max(0,x2-x1)*Math.max(0,y2-y1);return i/((a.ar+b.ar-i)||1)}
@@ -3410,6 +3420,7 @@ const ktOf=p=>CRD[String(p.id)]||'p'+p.id;
 function depthOf(p){const kt=ktOf(p),o=C.dep&&C.dep[kt];if(o&&o.v>0)return{v:o.v,src:'girdiğiniz'};const m={s16:16,s14:14}[kt];if(m)return{v:Math.round(m*.92*10)/10,src:'kasa adından türetildi'};if(kt=='k')return{v:13,src:'küçük kasa için tahmini standart',weak:1};return null}
 /* kat sayısı: kasa tabanı görünüyorsa tek kat; aksi halde kasa iç derinliği / kat aralığı */
 function autoLayers(r,p){const ad=p.u=='adet';
+if(r.pack)return{n:1,why:'Paketler tek katta sayılır. Üst üste yığıldıysa kat sayısını aşağıdan seçin.'};
 if(!r.crate)return{n:1,why:'Kasa görünmüyor: yalnızca görünen ürünler sayıldı (tek kat). Yığın derinse kat sayısını seçin.'};
 if(r.cov!=null&&(r.cov<.25||(r.cov<.45&&r.rimK!='full')))return{n:1,why:'Kasa tabanı görünüyor, yüzey dolu değil: tek kat.'};
 const lf=C.lf&&C.lf[p.id];
@@ -3426,7 +3437,7 @@ const useK=!r.layMan&&al.K!=null;
 r.raw=useK?r.N*al.K:(ad?r.total:(r.g>0?r.total*r.g/1000:0));r.prop=rd1(r.raw,ad);
 const cE=Math.max(.08,(r.rel||0)/2),lE=r.layMan?.04:useK?al.err:r.layWeak?.35:(r.layers>1?.15:.08),gE=(ad||useK)?0:(r.gq||.3),hw=Math.sqrt(cE*cE+lE*lE+gE*gE);
 r.hw=hw;r.lo=rd1(r.raw*(1-hw),ad);r.hi=rd1(r.raw*(1+hw),ad);
-let c=hw<=.14?'h':hw<=.26?'m':'l';if(c=='h'&&!(r.hist&&r.hist.n>=3))c='m';r.conf=c;
+let c=hw<=.14?'h':hw<=.26?'m':'l';if(c=='h'&&!(r.hist&&r.hist.n>=3))c='m';if(r.guess)c='l';r.conf=c;
 const w=(r.w0||[]).slice();
 if(!ad&&!(r.g>0)&&!useK)w.push('Tane ağırlığı bilinmiyor. Aşağıdaki alana bir ürünün ortalama gramını girin, sistem hatırlar.');
 if(r.layWeak)w.push('Kat sayısı henüz öğrenilmedi, tahmin edildi. Bu kasayı tartıp "tarttım" işaretleyin, sistem öğrenir.');
@@ -3448,11 +3459,11 @@ const bad0=q=>{const w=[];let bad=0;if(q){if(q.blur<12){w.push('Fotoğraf bulan�
 function cntRes(p){const r=G.res,u=un(p),ad=p.u=='adet';
 if(r.fail)return`<div class="gverr" role="alert">${esc(r.fail)}</div>`;
 const cl={h:'Yüksek',m:'Orta',l:'Düşük'}[r.conf],f=x=>ad?fmt(x):kgv(x),dp=depthOf(p),kt=ktOf(p),kn=CRT[kt]||'Bu kasa tipi';
-const one=!ad&&p.kg>0&&r.prop>0&&Math.abs(r.prop-p.kg)<=.1*p.kg&&r.conf!='l';
-const m=r.met||{},mt2=[['tespit',m.nf],['kasa kırpması',m.nc],['model sorusu',m.qf],['kırpmada soru',m.qc]].filter(x=>x[1]!=null).map(x=>x[0]+' '+x[1]).join(', ');
+const one=(!ad||r.pack)&&p.kg>0&&r.prop>0&&Math.abs(r.prop-p.kg)<=.1*p.kg&&r.conf!='l';
+const m=r.met||{},mt2=[['tespit',m.nf],['kasa kırpması',m.nc],['model sorusu',m.qf],['kırpmada soru',m.qc],['satır × sütun',m.qg]].filter(x=>x[1]!=null).map(x=>x[0]+' '+x[1]).join(', ');
 return`<div class="gvres"><div class="gvl"><div><div class="mu">Görüntüden hesaplanan net ürün</div><div class="gvbig">${r.prop>0?f(r.prop):'-'}<small>${u}</small></div></div><span class="gvbadge ${r.conf}">Güven: ${cl}</span></div>
 ${r.prop>0?`<div class="mu">Makul aralık ${f(r.lo)} ile ${f(r.hi)} ${u}.</div>`:''}
-<div class="mu"><b>Hesap:</b> görünen ${r.N} × ${fmt(Math.round(r.layers*100)/100)} kat = ${fmt(Math.round(r.total))} ${ad?'adet':'parça'}${ad?'':` × ${fmt(Math.round(r.g*10)/10)} g${r.g>0?` = ${kgv(r.raw)} kg`:''}`}.<br>Sayım yöntemleri: ${mt2||'-'}. ${r.crate?(r.cb?'Kasa algılandı.':'Kap algılandı.'):'Kasa yok, ürünler doğrudan sayıldı.'}</div>
+<div class="mu"><b>Hesap:</b> görünen ${r.N} × ${fmt(Math.round(r.layers*100)/100)} kat = ${fmt(Math.round(r.total))} ${r.pack?r.pack.u:ad?'adet':'parça'}${ad?'':` × ${fmt(Math.round(r.g*10)/10)} g${r.g>0?` = ${kgv(r.raw)} kg`:''}`}.<br>Sayım yöntemleri: ${mt2||'-'}. ${r.pack?'Paketli ürün: içindeki ürün değil, '+r.pack.u+' sayıldı. ':''}${r.crate?(r.cb?'Kasa algılandı.':'Kap algılandı.'):'Kasa yok, ürünler doğrudan sayıldı.'}</div>
 <div class="gvl" style="gap:8px"><span class="mu">Görünen adet (yanlışsa düzeltin)</span><input class="in" id="gvN" type="number" min="1" step="1" inputmode="numeric" value="${r.N}" style="width:92px;text-align:center;font-weight:700"></div>
 <div><div class="mu">Kat sayısı${r.layLearned&&!r.layMan?' (≈ ×'+fmt(Math.round(r.layers*100)/100)+')':''}: ${esc(r.layWhy)}</div><div class="cps" style="margin:6px 0">${[1,2,3,4,5].map(v=>`<button class="cp${r.layers==v?' on':''}" data-g="lay" data-v="${v}">${v==1?'1 kat':v+' kat'}</button>`).join('')}${r.layMan?`<button class="cp" data-g="layauto">Otomatik</button>`:''}</div></div>
 ${ad?'':`<div class="gvl" style="gap:8px"><span class="mu">Tane ağırlığı (g): ${esc(r.gsrc||'bilinmiyor')}</span><input class="in" id="gvG" type="number" min="1" step="any" inputmode="decimal" value="${r.g>0?Math.round(r.g*10)/10:''}" placeholder="g" style="width:92px;text-align:center"></div>`}
@@ -3462,29 +3473,32 @@ ${r.crate&&!r.layLearned&&!r.layMan?`<div class="mu">İlk 2-3 dolu kasayı tart�
 ${r.warn.map(w=>`<div class="gvwarn">${esc(w)}</div>`).join('')}
 <div><div class="mu" style="margin-bottom:6px">Onaylanacak miktar (${u}), gerekirse düzeltin</div><div class="gvl"><div class="st"><button data-g="dm" aria-label="Azalt">${I('minus',18)}</button><input class="in" id="gvV" type="number" step="any" min="0" inputmode="decimal" value="${r.prop>0?(ad?Math.round(r.prop):r.prop):''}" style="width:104px;text-align:center;font-weight:700"><button data-g="dp" aria-label="Artır">${I('plus',18)}</button></div><span class="mu">${u}</span></div></div>
 <label class="mu" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="gvW" class="gvck"> Bu miktarı teraziyle tarttım (sistem kat çarpanını ve tane ağırlığını öğrenir)</label>
-<div class="acts" style="margin-top:2px"><button class="bt" data-g="ok" style="flex:1">Sayıma ekle</button>${one?`<button class="bt s" data-g="okc">1 koli olarak ekle</button>`:''}<button class="bt s" data-g="again">Yeniden analiz</button></div>
+<div class="acts" style="margin-top:2px"><button class="bt" data-g="ok" style="flex:1">Sayıma ekle</button>${one?`<button class="bt s" data-g="okc">1 koli olarak ekle${ad?` (${fmt(p.kg)} ${u})`:''}</button>`:''}<button class="bt s" data-g="again">Yeniden analiz</button></div>
 ${(C.pw&&C.pw[p.id])||(C.lf&&C.lf[p.id])?`<div style="text-align:center"><button class="gvlink" data-g="cal0">Bu ürünün öğrenilmiş değerlerini sıfırla</button></div>`:''}</div>`}
 async function anFill(p){const E=ents(),rs=resolve(p.name,E),P=rs.e?rs.e.en[0]:null,key=pieceKey(p,P),ad=p.u=='adet',
 tgt=key=='vine tomato'?'tomato':key=='baby potato'?'potato':(key||'fruit or vegetable');
-const jA=[{task:'detect',target:'crate',max_objects:3},{task:'detect',target:tgt,max_objects:300},{task:'query',question:`Count the individual ${tgt} pieces that are visible in this image. Answer with only a whole number.`,reasoning:true,max_tokens:1200},{task:'query',question:'What are the produce items placed in or on? Answer with one or two words, such as crate, box, basket, table, plate or nothing.',reasoning:false,max_tokens:12}];
+const pk=packOf(p),dT=pk?pk.t:tgt,cQ=pk?packQ(pk):`Count the individual ${tgt} pieces that are visible in this image. Answer with only a whole number.`;
+const jA=[{task:'detect',target:'crate',max_objects:3},{task:'detect',target:dT,max_objects:300},{task:'query',question:cQ,reasoning:true,max_tokens:1200},{task:'query',question:'What are the produce items placed in or on? Answer with one or two words, such as crate, box, basket, table, plate or nothing.',reasoning:false,max_tokens:12}].concat(pk&&pk.k!='bunch'?[{task:'query',question:'The items are arranged in a grid. How many rows and how many columns are there? Answer in the format "rows x columns", for example 3 x 4.',reasoning:false,max_tokens:24}]:[]);
 const jB=(ad?[]:[{task:'query',question:`Estimate the average weight of one ${tgt} shown in this photo, in grams. Answer with only a number.`,reasoning:false,max_tokens:30}]).concat([{task:'query',question:'Look at the produce in the container. Is its top surface level with the rim of the container, below the rim, or heaped above the rim? Answer with one word: level, below or above.',reasoning:false,max_tokens:10},{task:'query',question:`How many layers of ${tgt} are stacked inside the container, from the bottom to the top? If you cannot tell, answer unknown. Answer with only a number.`,reasoning:false,max_tokens:10}]);
 G.stage='Ürünler sayılıyor';
-const [qq,A,B]=await Promise.all([qual(G.img.url),call(G.img.url,jA),call(G.img.url,jB).catch(e=>{console.warn('yardımcı sorular atlandı',e);return null})]);
+const [qq,A,B]=await Promise.all([qual(G.img.url),call(G.img.url,jA),pk?null:call(G.img.url,jB).catch(e=>{console.warn('yardımcı sorular atlandı',e);return null})]);
 console.log('[GV ham yanit]',JSON.stringify({A,B}));
 const a=A.map(x=>x&&x.ok?x:null);if(!a.some(Boolean))throw new Error('Model hatası: '+((A[0]&&A[0].error)||'yanıt yok'));
 const b=B?B.map(x=>x&&x.ok?x:null):[],W=G.img.w,H=G.img.h;
 const cb=pickCrate(a[0]&&a[0].objects,W,H),placed=!!(a[3]&&a[3].answer!=null&&CONT.test(String(a[3].answer)));
 const items=a[1]&&Array.isArray(a[1].objects)?pieces(a[1].objects,cb,W,H):null;
-const nf=items?items.length:null,qf=a[2]?numOf(a[2].answer):null;
+const nf=items?items.length:(pk&&a[1]&&a[1].count>0?Math.round(a[1].count):null),qf=a[2]?numOf(a[2].answer):null,qg=pk&&a[4]?gridOf(a[4].answer):null;
 let nc=null,qc=null;
 if(cb){const cu=await crop(G.img.url,cb);if(cu){G.stage='Kasa yakından sayılıyor';render();
-try{const c2=(await call(cu,[{task:'detect',target:tgt,max_objects:300},{task:'query',question:`Count the individual ${tgt} pieces that are visible in this image. Answer with only a whole number.`,reasoning:true,max_tokens:1200}]).then(z=>z.map(x=>x&&x.ok?x:null)));
-const it=c2[0]&&Array.isArray(c2[0].objects)?pieces(c2[0].objects,null,0,0):null;nc=it?it.length:null;qc=c2[1]?numOf(c2[1].answer):null}catch(e){console.warn('Kırpma sayımı atlandı',e)}}}
-const cs=consensus([nf,nc,qf,qc]);
-if(!cs)return{fail:'Ürün sayılamadı. Ürünleri yakından, net görünecek şekilde, tamamı kadrajda çekin.'};
+try{const c2=(await call(cu,[{task:'detect',target:dT,max_objects:300},{task:'query',question:cQ,reasoning:true,max_tokens:1200}]).then(z=>z.map(x=>x&&x.ok?x:null)));
+const it=c2[0]&&Array.isArray(c2[0].objects)?pieces(c2[0].objects,null,0,0):null;nc=it?it.length:(pk&&c2[0]&&c2[0].count>0?Math.round(c2[0].count):null);qc=c2[1]?numOf(c2[1].answer):null}catch(e){console.warn('Kırpma sayımı atlandı',e)}}}
+let cs=consensus([nf,nc,qf,qc,qg]),gs=0;
+/* paketli üründe otomatik sayım tutmazsa standart koli adedini düzeltilebilir tahmin olarak göster */
+if(!cs&&pk&&p.kg>0){cs={N:Math.round(p.kg),vals:[],agree:0,rel:.5};gs=1}
+if(!cs)return{fail:pk?'Paketler sayılamadı. Koliyi tam üstten, tüm paketler net görünecek şekilde çekin.':'Ürün sayılamadı. Ürünleri yakından, net görünecek şekilde, tamamı kadrajda çekin.'};
 const iw=ad?-1:0,ir=ad?0:1,il=ad?1:2,mg=!ad&&b[iw]?numOf(b[iw].answer):null,lqv=b[il]?numOf(b[il].answer):null;
 let cov=null;if(cb&&items&&items.length)cov=items.reduce((s,x)=>s+x.ar,0)/cb.ar;
-const bq=bad0(qq),r={P,key,N:cs.N,vals:cs.vals,agree:cs.agree,rel:cs.rel,met:{nf,nc,qf,qc},crate:!!(cb||placed),cb:!!cb,cov,rimF:b[ir]?rimOf(b[ir].answer):1,rimK:b[ir]?rimK(b[ir].answer):null,lq:lqv!=null&&lqv>=1&&lqv<=6&&Math.round(lqv)==lqv?lqv:null,mg,w0:bq.w};
+const bq=bad0(qq),r={P,key,N:cs.N,vals:cs.vals,agree:cs.agree,rel:cs.rel,met:{nf,nc,qf,qc,qg},crate:!!(cb||placed),cb:!!cb,cov,rimF:b[ir]?rimOf(b[ir].answer):1,rimK:b[ir]?rimK(b[ir].answer):null,lq:lqv!=null&&lqv>=1&&lqv<=6&&Math.round(lqv)==lqv?lqv:null,mg,pack:pk,guess:gs,w0:bq.w.concat(gs?['Paketler otomatik sayılamadı. Gösterilen adet standart koli adedidir: fotoğrafa bakıp "Görünen adet" alanını düzeltin.']:[])};
 setG(r,p);return calc(r,p)}
 function learnW(p,r,v){if(!(r.N>0&&v>0))return;const ad=p.u=='adet',floor=r.crate&&r.cov!=null&&(r.cov<.25||(r.cov<.45&&r.rimK!='full'));
 /* kat sayısı kesin biliniyorsa (tek kat ya da sizin seçtiğiniz): gerçek tane ağırlığı öğrenilir */
@@ -3492,7 +3506,7 @@ if(!ad&&(r.layMan||floor)){const g=v*1000/(r.N*(r.layMan||1));if(g>=3&&g<=8000){
 /* dolu kasada derinlik fotoğrafta görünmez: görünen ürün başına gerçek kilo öğrenilir (derinlik, dizilim, tane ağırlığı hepsi bunun içinde) */
 if(r.crate&&!r.layMan&&!floor){const K=v/r.N/(r.rimF||1);if(K>0){C.lf=C.lf||{};const o=C.lf[p.id]||(C.lf[p.id]={h:[]});o.h.push(Math.round(K*1000)/1000);while(o.h.length>12)o.h.shift();keep()}}}
 document.addEventListener('change',e=>{const t=e.target;try{if(!t||!t.id)return;const r=G.res,p=r&&!r.fail&&all().find(x=>x.id==G.pid);if(!p)return;
-if(t.id=='gvN'){const v=Math.max(1,Math.round(+t.value||0));r.N=v;calc(r,p);render()}
+if(t.id=='gvN'){const v=Math.max(1,Math.round(+t.value||0));r.N=v;if(r.guess){r.guess=0;r.rel=0;r.w0=(r.w0||[]).filter(w=>!/otomatik sayılamadı/.test(w))}calc(r,p);render()}
 else if(t.id=='gvG'){const v=parseFloat(String(t.value).replace(',','.'));if(v>0){C.pw=C.pw||{};const o=C.pw[p.id]||(C.pw[p.id]={m:0,h:[]});o.m=v;keep();setG(r,p);calc(r,p);render()}}
 else if(t.id=='gvD'){const v=parseFloat(String(t.value).replace(',','.'));if(v>0){C.dep=C.dep||{};C.dep[ktOf(p)]={v};keep();calc(r,p);render()}}}catch(err){console.error(err)}});
 
