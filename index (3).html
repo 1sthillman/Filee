@@ -3574,3 +3574,43 @@ window.DEPO={silent,pkOpen,sqU,get SM(){return SM},voice,get D(){return D},dpars
 nav();if(isD())draw();
 })();
 </script></body></html>
+
+<script>
+/* PWA Install Prompt */
+let deferredPrompt;
+const installCard = document.createElement('div');
+installCard.id = 'pwaInstallCard';
+installCard.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1D6B44;color:#fff;padding:16px 24px;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,.3);z-index:9999;display:none;max-width:90%;text-align:center;font-family:Instrument Sans,sans-serif';
+installCard.innerHTML = '<div style="font-size:16px;font-weight:600;margin-bottom:8px">📱 Uygulamayı Cihaza Yükle</div><div style="font-size:14px;margin-bottom:12px;opacity:.9">Hızlı erişim için ana ekrana ekle</div><button id="pwaInstallBtn" style="background:#fff;color:#1D6B44;border:none;padding:10px 20px;border-radius:8px;font-weight:600;cursor:pointer;font-size:14px;margin-right:8px">Yükle</button><button id="pwaCloseBtn" style="background:transparent;color:#fff;border:1px solid #fff;padding:10px 20px;border-radius:8px;font-weight:600;cursor:pointer;font-size:14px">Kapat</button>';
+document.body.appendChild(installCard);
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  if (!localStorage.getItem('pwaInstallDismissed')) {
+    installCard.style.display = 'block';
+  }
+});
+
+document.getElementById('pwaInstallBtn').addEventListener('click', async () => {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    if (outcome === 'accepted') {
+      installCard.style.display = 'none';
+      localStorage.setItem('pwaInstalled', 'true');
+    }
+    deferredPrompt = null;
+  }
+});
+
+document.getElementById('pwaCloseBtn').addEventListener('click', () => {
+  installCard.style.display = 'none';
+  localStorage.setItem('pwaInstallDismissed', 'true');
+});
+
+window.addEventListener('appinstalled', () => {
+  installCard.style.display = 'none';
+  localStorage.setItem('pwaInstalled', 'true');
+});
+</script>
