@@ -2877,7 +2877,7 @@ fire(it,late){const g=it.k=='g',title=g?(it.pr=='a'?'🔴 Acil görev':'Görev')
 arm(){clearTimeout(this.t);const n=Date.now();let m=0;D.items.forEach(it=>{if(it.st=='w'&&it.due&&!it.n&&it.due>n&&(!m||it.due<m))m=it.due});if(m)this.t=setTimeout(tick,Math.min(m-n+30,2147e6))},
 go(id,ac){const it=D.items.find(x=>x.id==id);if(!it)return;if(ac=='done'){setSt([it],'d');toast('Yapıldı')}else if(ac=='snooze'){snap();it.due=Date.now()+6e5;it.n=0;sv();ref();toast('10 dk ertelendi')}else{try{if(U.tab!='depo')act('tab','depo')}catch(e){}setTimeout(()=>edit(id),80)}}};
 function tick(){const n=Date.now();let f=0;D.items.forEach(it=>{if(it.st=='w'&&it.due&&it.due<=n&&!it.n){it.n=1;f++;NF.fire(it,n-it.due>9e4)}});if(f){sv();if(isD())ref();else nav()}NF.arm()}
-window.__NFarm=()=>NF.arm();
+window.__NFarm=()=>NF.arm();window.__NF=NF;
 try{navigator.serviceWorker&&navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};if(d.type=='task'&&d.id)NF.go(d.id,d.act||'open')})}catch(e){}
 try{const u=new URL(location.href),q=u.searchParams.get('task');if(q){history.replaceState(null,'',u.pathname);setTimeout(()=>NF.go(q,u.searchParams.get('act')||'open'),800)}}catch(e){}
 window.addEventListener('focus',()=>tick());window.addEventListener('pageshow',()=>tick());setTimeout(tick,1500);
@@ -3766,4 +3766,40 @@ document.querySelectorAll('.qmb').forEach(m=>{m.outerHTML=qmHtml()});toast(U.qm=
 {const _d=draw;draw=function(r){_d(r);try{const h=document.querySelector('#v .hero');if((U.tab=='sayim'||U.tab=='sevk')&&h&&!document.querySelector('#v .qmb'))h.insertAdjacentHTML('afterend',qmHtml())}catch(e){}}}
 {const _e=exPanel;exPanel=function(k){_e(k);const pn=document.getElementById('pn'),a=pn&&pn.querySelector('.acts');if(a&&!pn.querySelector('.qmb'))a.insertAdjacentHTML('beforebegin',qmHtml())}}
 {const _m=menu;menu=function(){_m();const pn=document.getElementById('pn');if(pn)pn.insertAdjacentHTML('beforeend',qmHtml())}}
+</script><script>
+/* ===== modern üst çubuk + Veri paneli ===== */
+{const s=document.createElement('style');s.textContent=`
+.top{gap:4px}.top .ib{width:40px;height:40px;border-radius:12px}#ud{order:1}#qa{order:2}#xn{order:3}#cb{order:4}#as{order:5}#xp{order:6}
+.pop{position:fixed;right:12px;top:calc(env(safe-area-inset-top,0px) + 62px);z-index:70;min-width:236px;background:var(--sf);border:1px solid var(--ln);border-radius:18px;box-shadow:0 14px 36px rgba(0,0,0,.2);padding:6px}
+.pop button{display:flex;align-items:center;gap:12px;width:100%;height:48px;padding:0 12px;border:0;background:none;border-radius:12px;font:inherit;font-weight:600;color:inherit;text-align:left}
+.pop button svg{width:20px;height:20px;color:var(--g);flex:none}.pop button:active{background:var(--bg)}
+.mxt{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:2px 0 16px}
+.mxt button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 2px 10px;border:1px solid var(--ln);background:var(--sf);border-radius:16px;font:600 12px/1.2 inherit;color:inherit}
+.mxt svg{width:22px;height:22px;color:var(--g)}
+.mxg{margin:0 0 16px}.mxg>h3{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--mu);margin:0 6px 6px;font-weight:700}
+.mxc{background:var(--sf);border:1px solid var(--ln);border-radius:18px;overflow:hidden}
+.mxr{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 14px;border:0;border-bottom:1px solid var(--ln);background:none;width:100%;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.mxr:last-child{border-bottom:0}.mxr>.t{flex:1;min-width:0;font-weight:600}.mxr small{display:block;color:var(--mu);font-weight:400;font-size:12px;margin-top:1px}
+.mxr .cps{margin:0;gap:6px;flex-wrap:wrap;justify-content:flex-end}.mxr .cp{height:34px;padding:0 12px;font-size:13px}.mxr svg{width:20px;height:20px;color:var(--g);flex:none}
+.mxc .qmb{margin:0!important;border:0!important;background:none!important;padding:8px 14px!important;border-radius:0!important}
+.mxc textarea{width:100%;margin:8px 0}.mxi{background:var(--g);color:#fff;border-radius:16px;padding:14px;margin:0 0 16px;font-weight:700;width:100%;border:0;font-size:15px}`;document.head.appendChild(s)}
+
+menu=function(){const NFs=window.__NF?window.__NF.st():'unsupported',nl={granted:'Açık',denied:'Engelli: tarayıcı site ayarından izin verin',default:'İzin verilmedi',unsupported:'Desteklenmiyor'}[NFs],on=U.qm!==false;
+const row=(ic,tt,sub,at)=>`<button type="button" class="mxr" ${at}>${I(ic,20)}<span class="t">${tt}${sub?`<small>${sub}</small>`:''}</span></button>`,lab=(ic,tt,sub,inp)=>`<label class="mxr">${I(ic,20)}<span class="t">${tt}${sub?`<small>${sub}</small>`:''}</span>${inp}</label>`,ch=(tt,k,l)=>`<div class="mxr"><span class="t">${tt}</span><div class="cps" role="group" aria-label="${tt}">${chips(k,l)}</div></div>`;
+open(`<div class="hd"><div><h2>Veri ve ayarlar</h2><div class="mu">Veriler bu cihazda saklanır; her kayıtta yedeklenir.</div></div><button class="ib" data-a="x" aria-label="Kapat">${I('x')}</button></div>
+${deferredPrompt?'<button type="button" class="mxi" data-a="pwaInst">Uygulamayı cihaza yükle</button>':''}
+<div class="mxt"><button type="button" data-a="exOpen">${I('dl',22)}Dışa aktar</button><button type="button" data-q="open">${I('scan',22)}QR gönder</button><button type="button" data-q="recv">${I('scan',22)}QR al</button><button type="button" data-a="bq">${I('count',22)}Zebra QR</button></div>
+<div class="mxg"><h3>Veri</h3><div class="mxc">${row('db','Yedeği kopyala','Tüm veriyi panoya alır','data-a="cp"')}${lab('db','Dosyadan yükle','Yedek JSON dosyası','<input type="file" id="fi" accept=".json,application/json" hidden>')}${lab('box','Ürünleri içe aktar','CSV, JSON veya Excel','<input type="file" id="pfi" accept=".csv,.txt,.json,.xlsx" hidden>')}${row('dl','Ürün listesi · Excel','','data-a="pxX"')}${row('dl','Ürün listesi · CSV','','data-a="pxC"')}${row('plus','Yeni ürün ekle','','data-a="pnNew"')}<details class="mxr" style="display:block;cursor:default"><summary style="min-height:36px;display:flex;align-items:center;font-weight:600;cursor:pointer">Yedeği yapıştırarak yükle</summary><textarea class="in" id="ta" placeholder="Yedek JSON içeriğini buraya yapıştırın"></textarea><div class="acts"><button class="bt s" data-a="imp">Yükle</button></div></details></div></div>
+<div class="mxg"><h3>QR ve bildirim</h3><div class="mxc">${qmHtml()}<div class="mxr"><span class="t">Bildirimler<small>${nl}</small></span>${NFs=='default'?'<button type="button" class="bt" data-t="ask">Aç</button>':''}${NFs=='granted'?'<button type="button" class="bt s" data-t="test">Test et</button>':''}</div></div></div>
+<div class="mxg"><h3>Görünüm</h3><div class="mxc">${ch('Tema','th',[['auto','Otomatik'],['light','Açık'],['dark','Koyu']])}${ch('Yazı','z',[[1,'Normal'],[1.15,'Büyük'],[1.3,'Çok büyük']])}<div class="mxr"><span class="t">Ses ve titreşim</span><div class="cps"><button class="cp${U.snd?' on':''}" data-a="snd" aria-pressed="${!!U.snd}">Ses</button><button class="cp${U.hap?' on':''}" data-a="hap" aria-pressed="${!!U.hap}">Titreşim</button></div></div></div></div>
+<div class="mxg"><h3>Gelişmiş</h3><div class="mxc">${row('eye','Görsel analiz bağlantısı','Cloudflare Worker ayarları','data-g="set"')}</div></div>`)};
+</script><script>
+/* ===== modern Dışa aktar paneli ===== */
+exPanel=function(k){if(k)X.k=k;CP=null;
+const tile=(ic,l,at)=>`<button type="button" ${at}>${I(ic,22)}${l}</button>`,row=(ic,tt,sub,at)=>`<button type="button" class="mxr" ${at}>${I(ic,20)}<span class="t">${tt}${sub?`<small>${sub}</small>`:''}</span></button>`;
+open(`<div class="hd"><div><h2>Dışa aktar</h2><div class="mu">İnternet gerekmez. Dosyayı paylaşabilir ya da cihaza kaydedebilirsiniz.</div></div><button class="ib" data-a="x" aria-label="Kapat">${I('x')}</button></div>
+<div class="mxg"><h3>Ne aktarılsın?</h3><div class="mxc"><div class="mxr" style="display:block"><div class="cps" role="group" aria-label="Bölüm" style="margin:0">${KN.map(([v,t])=>`<button class="cp${X.k==v?' on':''}" data-a="exK" data-v="${v}" aria-pressed="${X.k==v}">${t}</button>`).join('')}</div></div><div class="mxr" style="display:block"><div class="cps" style="margin:0"><button class="cp${X.only?' on':''}" data-a="exTog" data-v="only" aria-pressed="${!!X.only}">Sadece sayılanlar</button><button class="cp${X.all?' on':''}" data-a="exTog" data-v="all" aria-pressed="${!!X.all}">Tüm tarihler</button></div></div>${qmHtml()}</div></div>
+<div class="mxg"><h3>Dosya türü</h3><div class="mxt" style="grid-template-columns:repeat(3,1fr);margin:0 0 10px">${tile('dl','Excel','data-a="exGo" data-v="xlsx"')}${tile('dl','PDF','data-a="exGo" data-v="pdf"')}${tile('dl','CSV','data-a="exGo" data-v="csv"')}</div><div id="exres">${resCard()}</div></div>
+<div class="mxg"><h3>Mesaj olarak</h3><div class="mxt" style="grid-template-columns:repeat(3,1fr);margin:0"><button type="button" data-a="exWa" style="color:#1da851">${I('db',22)}WhatsApp</button>${tile('box','Metni paylaş','data-a="exTx"')}${tile('db','Kopyala','data-a="exCopy"')}</div></div>
+<div class="mxg"><h3>Zebra ve QR</h3><div class="mxc">${row('count','Toplu QR oluştur','Sayılan veya sevk edilen ürünler tek QR’da','data-a="bq"')}${X.cur?row('scan','Hazır dosyayı QR yap','','data-q="sendCur"'):''}${row('scan','Veri gönder','Başka cihaza QR ile','data-q="open"')}${row('scan','QR ile al','','data-q="recv"')}</div></div>`)};
 </script></body></html>
