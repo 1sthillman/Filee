@@ -1634,7 +1634,11 @@ const O5=[[/portakal nar suyu/,'jb','#D8602E','pom'],[/portakal mango suyu/,'jb'
 const p4=pick;pick=function(name){const n=nz(name).replace(/[^a-z0-9]+/g,' ').trim();for(const[r,t,c,x]of O5.concat(O6))if(r.test(n))return[0,t,c,x];return p4(name)}}
 const shade=h=>'#'+[1,3,5].map(i=>Math.round(parseInt(h.substr(i,2),16)*.72).toString(16).padStart(2,'0')).join('');
 const AM={};function art(p){const kk=p.id+'|'+p.name;if(AM[kk])return AM[kk];const r=pick(p.name),b=shade(r[2]);return AM[kk]={c:r[2],s:`<svg viewBox="0 0 64 64" role="img" aria-label="${esc(p.name)}"><ellipse cx="32" cy="60" rx="17" ry="2.6" fill="#000" opacity=".12"/>${SP[r[1]](r[2],b,r[3])}</svg>`}}
-function qval(p){const b=p.barcode||p.plu||p.id;try{let v=0;if(U.tab=='sayim')v=tot(cnt(p.id),p);else if(U.tab=='sevk'){const s=curShip(),pl=s&&curPal(s);if(pl)v=(pl.lines[p.id]||0)*(p.kg||0)+((pl.ex&&pl.ex[p.id])||0)}return v>0&&p.barcode&&U.qm!==false?`${b} ${+(+v).toFixed(3)} 0`:b}catch(e){return b}}
+function qvS(p){return tot(cnt(p.id),p)||0}
+function qvH(p){const s=curShip(),pl=s&&curPal(s);return pl?(pl.lines[p.id]||0)*(p.kg||0)+((pl.ex&&pl.ex[p.id])||0):0}
+/* QR miktar kaynağı: ürün panelinde son düzenlenen bölüm; yoksa açık sekme; Ürünler sekmesinde sayım, yoksa sevkiyat */
+function qinfo(p){try{const w=window.__qsrc;let s=(w&&CP&&p.id==CP)?w:(U.tab=='sevk'?'sevk':U.tab=='sayim'?'sayim':''),v;if(s=='sevk')v=qvH(p);else if(s=='sayim')v=qvS(p);else{v=qvS(p);s='sayim';if(!(v>0)){v=qvH(p);s='sevk'}}return{s,v}}catch(e){return{s:'',v:0}}}
+function qval(p){const b=p.barcode||p.plu||p.id;try{const i=qinfo(p);return i.v>0&&p.barcode&&U.qm!==false?`${b} ${+(+i.v).toFixed(3)} 0`:b}catch(e){return b}}
 function qrBox(p){const t=qval(p);try{const q=qrcode(0,'M');q.addData(t);q.make();return `<div>${q.createSvgTag({cellSize:4,margin:1,scalable:true})}</div>`}catch(e){return `<div class="mu" style="color:#000;text-align:center;padding:8px">${esc(t)}</div>`}}
 /* ---- veri katmanı: doğrulama, onarım, çift kayıt ---- */
 const K='manav.v3',KB='manav.v3.bak',KU='manav.ui';let mem={};
@@ -3766,6 +3770,13 @@ document.querySelectorAll('.qmb').forEach(m=>{m.outerHTML=qmHtml()});toast(U.qm=
 {const _d=draw;draw=function(r){_d(r);try{const h=document.querySelector('#v .hero');if((U.tab=='sayim'||U.tab=='sevk')&&h&&!document.querySelector('#v .qmb'))h.insertAdjacentHTML('afterend',qmHtml())}catch(e){}}}
 {const _e=exPanel;exPanel=function(k){_e(k);const pn=document.getElementById('pn'),a=pn&&pn.querySelector('.acts');if(a&&!pn.querySelector('.qmb'))a.insertAdjacentHTML('beforebegin',qmHtml())}}
 {const _m=menu;menu=function(){_m();const pn=document.getElementById('pn');if(pn)pn.insertAdjacentHTML('beforeend',qmHtml())}}
+
+/* ---- QR miktarı: ürün panelinde hangi bölüm düzenlendiyse QR onu izler ---- */
+document.addEventListener('change',e=>{const t=e.target;if(!t||!t.id)return;if(t.id=='cr'||t.id=='ls'||t.id=='la')window.__qsrc='sayim';else if(t.id=='pr')window.__qsrc='sevk'},true);
+document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('#pn [data-a]');if(!b)return;const a=b.dataset.a;if(a=='cd'||a=='ci'||a=='zero'||a=='clr'||a=='lu')window.__qsrc='sayim';else if(a=='pd'||a=='pi')window.__qsrc='sevk'},true);
+{const _o=openProduct;openProduct=function(id){if(CP!==id)window.__qsrc=null;_o(id);try{const pn=document.getElementById('pn'),bx=pn&&pn.querySelector('.bx'),p=all().find(x=>x.id==id);if(!bx||!p||pn.querySelector('.qmb'))return;
+const qb=bx.querySelector('.qb');if(qb){const i=qinfo(p),nm={sayim:'sayım',sevk:'sevkiyat'}[i.s]||'',t=U.qm===false?'Miktar kapalı: sadece barkod':!p.barcode?'Barkod yok, miktar eklenemez':i.v>0?`Miktar: ${fmt(i.v)} ${un(p)} · kaynak: ${nm}`:'Miktar 0: sayım veya sevkiyat girince QR\'a eklenir';bx.insertAdjacentHTML('beforeend',`<div class="mu" id="qsl" style="text-align:center;margin-top:4px">${esc(t)}</div>`)}
+bx.insertAdjacentHTML('afterend',qmHtml())}catch(e){console.error(e)}}}
 </script><script>
 /* ===== modern üst çubuk + Veri paneli ===== */
 {const s=document.createElement('style');s.textContent=`
