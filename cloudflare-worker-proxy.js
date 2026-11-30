@@ -124,6 +124,35 @@ async function pushScheduled(env) {
   }
 }
 /* ============ END PUSH MODULE ============ */
+
+/* ============ STT MODULE ============ */
+const STT_CORS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-headers': 'content-type,x-wt',
+  'access-control-allow-methods': 'POST,OPTIONS',
+};
+
+export async function handleStt(request, env) {
+  if (request.method === 'OPTIONS') return new Response(null, { headers: STT_CORS });
+  if (request.method !== 'POST') return new Response('yöntem desteklenmiyor', { status: 405, headers: STT_CORS });
+  if (env.STT_TOKEN && request.headers.get('x-wt') !== env.STT_TOKEN)
+    return new Response('yetkisiz', { status: 401, headers: STT_CORS });
+
+  let audio;
+  try { ({ audio } = await request.json()); } catch (_) { audio = ''; }
+  if (typeof audio !== 'string' || !audio || audio.length > 2_500_000)
+    return new Response('geçersiz ses', { status: 400, headers: STT_CORS });
+
+  const out = await env.AI.run('@cf/openai/whisper-large-v3-turbo', {
+    audio,
+    language: 'tr',
+    initial_prompt: 'Türkçe sesli komut. Ürün, koli, palet, sevkiyat, sayım, görev.',
+  });
+
+  return Response.json({ text: (out && out.text) || '' }, { headers: STT_CORS });
+}
+/* ============ END STT MODULE ============ */
+
 const MODEL = "@cf/meta/llama-3.2-11b-vision-instruct";
 const ACCOUNT_ID = "c103591153239ebcd12f30812552c2ae";
 const DEFAULT_ORIGINS = ["https://1sthillman.github.io"];
@@ -266,6 +295,11 @@ async function runOne(env, bytes, job) {
 
 export default {
   async fetch(request, env) {
+    const u = new URL(request.url);
+    
+    // STT endpoint
+    if (u.pathname === '/stt') return handleStt(request, env);
+    
     const origin = request.headers.get("Origin") || "";
     const cors = corsFor(origin, env);
     

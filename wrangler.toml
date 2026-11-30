@@ -1,0 +1,23 @@
+name = "manav-worker"
+main = "cloudflare-worker-proxy.js"
+compatibility_date = "2024-01-01"
+
+# Workers AI binding
+[ai]
+binding = "AI"
+
+# KV namespace for push notifications
+[[kv_namespaces]]
+binding = "PUSH"
+id = "YOUR_KV_NAMESPACE_ID"
+
+# Environment variables (optional)
+# [vars]
+# ALLOWED_ORIGINS = "https://1sthillman.github.io,https://yourdomain.com"
+# RATE_PER_MIN = "40"
+
+# Secrets (set via wrangler secret put)
+# - APP_KEY (optional, for X-App-Key authentication)
+# - STT_TOKEN (optional, for /stt endpoint x-wt header)
+# - VAPID_PRIV, VAPID_PUB, VAPID_SUB (for push notifications)
+# - CF_API_TOKEN (fallback if AI binding not available)

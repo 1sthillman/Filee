@@ -20,9 +20,57 @@ Tarayıcı güvenlik politikaları (CORS) nedeniyle Cloudflare AI API'sine doğr
 3. `cloudflare-worker-proxy.js` dosyasının içeriğini yapıştırın
 4. Sağ üstten **Save and Deploy** butonuna tıklayın
 
-## Adım 3: Worker URL'ini Alın
+## Adım 2.5: Workers AI Binding (Gerekli)
+
+Worker'ın AI modellerine erişebilmesi için binding ekleyin:
+
+1. Worker sayfasında **Settings** > **Bindings** > **Add** > **Workers AI**
+2. **Variable name**: `AI` (büyük harfle)
+3. **Save** butonuna tıklayın
+4. Worker'ı tekrar deploy edin (gerekirse)
+
+**VEYA** `wrangler.toml` kullanıyorsanız:
+```toml
+[ai]
+binding = "AI"
+```
+
+## Adım 3: STT (Speech-to-Text) Kurulumu (Opsiyonel)
+
+Worker artık `/stt` endpoint'i ile Türkçe ses tanıma desteği sunar.
+
+### STT Token (Opsiyonel Güvenlik)
+
+Eğer STT endpoint'ini korumak istiyorsanız:
+
+```bash
+wrangler secret put STT_TOKEN
+# Örnek: "gizli-anahtar-123"
+```
+
+Sonra uygulamanızda `/stt` isteğine `x-wt` header'ı ekleyin:
+```javascript
+headers: { 'x-wt': 'gizli-anahtar-123' }
+```
+
+Token ayarlamazsanız `/stt` herkese açık olur (CORS korumalı).
+
+## Adım 4: Worker URL'ini Alın
 
 1. Deploy edildikten sonra worker URL'iniz şu formatta olacak:
+   ```
+   https://manav-vision.HESABINIZ.workers.dev
+   ```
+2. Bu URL'i kopyalayın
+
+**Endpoint'ler:**
+- `POST /` - Görsel analiz (Llama Vision)
+- `POST /stt` - Türkçe ses tanıma (Whisper)
+- `POST /push/sub` - Push notification abonelik
+- `GET /push/key` - VAPID public key
+- `GET /push/due` - Bekleyen bildirimler
+
+## Adım 5: Uygulamada Ayarlama
    ```
    https://manav-vision.HESABINIZ.workers.dev
    ```
