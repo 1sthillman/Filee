@@ -3935,4 +3935,176 @@ else if(a=='lock'){window.__dTask('Kilitli ekran testi',Date.now()+70000);window
 else if(a=='re')paint(1)},true);
 setInterval(()=>{if(document.getElementById('nfb'))paint(1)},30000)})();
 </script>
+<script>
+/* ===== Saat asistanı: akıllı saat medya düğmesi ile sesli asistanı başlatır/durdurur (mevcut koda dokunmaz, ekleme olarak çalışır) ===== */
+(function () {
+  'use strict';
+  const W = { on: 0, a: null, url: '', t: 0, last: '', src: '', ins: null, res: '', tst: null, stall: 0 };
+  const q = id => document.getElementById(id);
+  const esc2 = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const tip = (m, e) => { try { toast(m, e) } catch (_) { } };
+  const hasMS = () => 'mediaSession' in navigator;
+  const xi = () => { try { return I('x') } catch (_) { return '&times;' } };
+  const SRC = { play: 'Oynat', pause: 'Duraklat', nexttrack: 'Sonraki', previoustrack: 'Önceki', stop: 'Durdur' };
+
+  const st = document.createElement('style');
+  st.textContent = '#wtp .wr{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid rgba(127,127,127,.2)}#wtp .wr:last-child{border-bottom:0}#wtp .lv{height:6px;border-radius:3px;background:rgba(127,127,127,.25);overflow:hidden;margin-top:8px}#wtp .lv i{display:block;height:100%;width:0;background:currentColor;transition:width .08s}#wtp .ir{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0}';
+  document.head.appendChild(st);
+
+  /* 10 sn, 8 kHz, mono; duyulmayacak kadar düşük seviyeli gürültü (tam sessizlik medya oturumunu düşürebilir) */
+  function wav() {
+    const sr = 8000, n = sr * 10, b = new ArrayBuffer(44 + n * 2), v = new DataView(b);
+    const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)) };
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true);
+    v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true);
+    v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.round((Math.random() - .5) * 80), true);
+    return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+  }
+
+  async function arm() {
+    if (W.on) return true;
+    if (!hasMS()) { tip('Bu tarayıcı medya oturumunu desteklemiyor', 'e'); return false }
+    try {
+      if (!W.url) W.url = wav();
+      if (!W.a) {
+        W.a = new Audio(); W.a.loop = true; W.a.preload = 'auto';
+        W.a.addEventListener('pause', () => {
+          if (!W.on) return;
+          setTimeout(() => { if (W.on && W.a.paused) W.a.play().then(() => { W.stall = 0; render() }).catch(() => { W.stall = 1; render() }) }, 1200);
+        });
+      }
+      W.a.src = W.url;
+      await W.a.play();
+      const M = navigator.mediaSession;
+      try { M.metadata = new MediaMetadata({ title: 'Manav asistan', artist: 'Saat tetikleyici', album: 'Hazır' }) } catch (_) { }
+      M.playbackState = 'playing';
+      Object.keys(SRC).forEach(k => { try { M.setActionHandler(k, () => trig(k)) } catch (_) { } });
+      W.on = 1; W.stall = 0; U.wt = 1; su(); render();
+      return true;
+    } catch (e) {
+      W.on = 0; render(); tip('Ses oturumu başlatılamadı. Ekrana dokunup yeniden deneyin', 'e');
+      return false;
+    }
+  }
+
+  function disarm() {
+    W.on = 0; U.wt = 0; su();
+    try { W.a && W.a.pause() } catch (_) { }
+    try {
+      const M = navigator.mediaSession;
+      Object.keys(SRC).forEach(k => { try { M.setActionHandler(k, null) } catch (_) { } });
+      M.playbackState = 'none'; M.metadata = null;
+    } catch (_) { }
+    render();
+  }
+
+  /* saatten gelen her medya düğmesi aynı işi yapar: dinleme kapalıysa başlat, açıksa durdur.
+     Saatler aynı basışı play veya pause olarak gönderebildiği için tek yönlü eşleme yapılmaz. */
+  function trig(k) {
+    const now = Date.now();
+    if (now - W.t < 900) return;
+    W.t = now; W.src = SRC[k] || k;
+    W.last = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const AI = window.AI;
+    if (!AI || !AI.A) { tip('Sesli asistan hazır değil', 'e'); render(); return }
+    try { AI.A.on ? AI.stop() : AI.start() } catch (e) { console.error(e) }
+    try { navigator.vibrate && navigator.vibrate(60) } catch (_) { }
+    render();
+  }
+
+  async function listInputs() {
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+      s.getTracks().forEach(t => t.stop());
+      W.ins = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
+      W.res = W.ins.length ? '' : 'Mikrofon bulunamadı';
+    } catch (e) { W.res = 'Mikrofon izni verilmedi'; W.ins = null }
+    render();
+  }
+
+  function stopTest() {
+    const t = W.tst; W.tst = null;
+    if (t) { try { t.st.getTracks().forEach(x => x.stop()) } catch (_) { } try { t.ctx.close() } catch (_) { } }
+  }
+
+  async function test(id) {
+    stopTest();
+    try { if (window.AI && window.AI.A.on) { window.AI.stop(); tip('Asistan test için durduruldu') } } catch (_) { }
+    let s;
+    try {
+      s = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: id ? { exact: id } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    } catch (e) { W.res = 'Mikrofon açılamadı: ' + ((e && e.name) || 'hata'); render(); return }
+    const C = window.AudioContext || window.webkitAudioContext, ctx = new C(), an = ctx.createAnalyser();
+    an.fftSize = 1024; ctx.createMediaStreamSource(s).connect(an);
+    const me = W.tst = { st: s, ctx }, buf = new Float32Array(an.fftSize), t0 = Date.now();
+    let max = 0; W.res = 'Konuşun, 6 saniye dinleniyor'; render();
+    const loop = () => {
+      if (W.tst !== me) return;
+      an.getFloatTimeDomainData(buf);
+      let sum = 0; for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+      const r = Math.sqrt(sum / buf.length); if (r > max) max = r;
+      const bar = q('wtl'); if (bar) bar.style.width = Math.min(100, r * 400) + '%';
+      if (Date.now() - t0 > 6000) {
+        stopTest();
+        W.res = max > 0.02 ? 'Sinyal alındı. Bu mikrofon çalışıyor.' : 'Sinyal çok zayıf veya yok. Saat mikrofonu bu girişe bağlı olmayabilir.';
+        render(); return;
+      }
+      requestAnimationFrame(loop);
+    };
+    loop();
+  }
+
+  const row = (k, v) => `<div class="wr"><span class="mu">${k}</span><b>${v}</b></div>`;
+  function body() {
+    const A = window.AI && window.AI.A, on = !!(A && A.on);
+    const state = W.on ? (W.stall ? 'Duraklatıldı' : 'Hazır') : (U.wt ? 'Dokunuş bekliyor' : 'Kapalı');
+    const hint = W.on ? 'Saatte medya düğmesine basınca asistan dinlemeye başlar, tekrar basınca durur.' : (U.wt ? 'Ekrana bir kez dokunun, tetikleyici kendiliğinden devreye girer.' : 'Açınca saatin medya düğmeleri asistanı yönetir.');
+    const ins = W.ins ? W.ins.map((d, i) => `<div class="ir"><span>${esc2(d.label || 'Mikrofon ' + (i + 1))}${/bluetooth|watch|band|wear|buds|headset|hands/i.test(d.label || '') ? '<span class="mu"> · Bluetooth</span>' : ''}</span><button type="button" class="bt s" data-wt="test" data-id="${esc2(d.deviceId)}">Test</button></div>`).join('') : '';
+    return `<div class="bx"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><span><b>Saat tetikleyici</b><small class="mu" style="display:block">${hint}</small></span><button type="button" class="sw" role="switch" data-wt="sw" aria-checked="${!!W.on}" aria-label="Saat tetikleyici"></button></div></div>
+<div class="bx"><h3>Durum</h3>${row('Tetikleyici', state)}${row('Medya oturumu', hasMS() ? 'Destekleniyor' : 'Desteklenmiyor')}${row('Ses döngüsü', W.a && !W.a.paused ? 'Çalışıyor' : 'Durdu')}${row('Sesli asistan', on ? 'Dinliyor' : 'Beklemede')}${row('Ekran', document.hidden ? 'Kapalı' : 'Açık')}${row('Son tetik', W.last ? W.last + ' · ' + esc2(W.src) : 'Henüz yok')}</div>
+<div class="bx"><h3>Mikrofon</h3><div class="mu">Saatin mikrofonunun telefona ulaşıp ulaşmadığını buradan sınayın.</div><div class="acts"><button type="button" class="bt s" data-wt="ins">Mikrofonları listele</button></div>${ins}<div class="lv" aria-hidden="true"><i id="wtl"></i></div><div class="mu" id="wtr" role="status" style="margin-top:8px">${esc2(W.res)}</div></div>
+<div class="bx"><div class="mu">Tarayıcı, ekran kapalıyken konuşma tanımayı askıya alır. Ekran kapalıyken saat düğmesine basarsanız dinleme sıraya alınır ve ekran açılınca başlar.</div></div>`;
+  }
+
+  function render() { const c = q('wtp'); if (c) c.innerHTML = body() }
+
+  function openPage() {
+    const pn = q('pn'), sh = q('sh'); if (!pn || !sh) return;
+    pn.innerHTML = `<div class="hd"><div><h2>Saat asistanı</h2><div class="mu">Akıllı saatin medya düğmesiyle sesli asistanı yönetin.</div></div><button class="ib" data-a="x" aria-label="Kapat">${xi()}</button></div><div id="wtp"></div>`;
+    sh.hidden = false; document.body.classList.add('lk'); pn.tabIndex = -1; render();
+  }
+
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-wt]'); if (!b) return;
+    e.preventDefault();
+    const a = b.dataset.wt;
+    if (a === 'open') openPage();
+    else if (a === 'sw') { W.on ? disarm() : arm() }
+    else if (a === 'ins') listInputs();
+    else if (a === 'test') test(b.dataset.id);
+  }, true);
+
+  document.addEventListener('visibilitychange', () => {
+    if (W.on && W.a && W.a.paused) W.a.play().catch(() => { W.stall = 1 });
+    render();
+  });
+
+  const _mn = menu;
+  menu = function () {
+    _mn.apply(this, arguments);
+    const pn = q('pn');
+    if (pn && !pn.querySelector('[data-wt="open"]')) pn.insertAdjacentHTML('beforeend', '<div class="bx"><h3>Saat asistanı</h3><div class="mu">Akıllı saatin medya düğmesiyle sesli asistanı başlatın ve durdurun.</div><div class="acts"><button type="button" class="bt" data-wt="open">Saat asistanı sayfasını aç</button></div></div>');
+  };
+
+  /* tarayıcı ses başlatmak için kullanıcı dokunuşu ister: önceki oturumda açıksa ilk dokunuşta yeniden kurulur */
+  if (U && U.wt) {
+    const auto = () => {
+      if (!U.wt || W.on) { removeEventListener('click', auto, true); return }
+      arm().then(ok => { if (ok) removeEventListener('click', auto, true) });
+    };
+    addEventListener('click', auto, true);
+  }
+})();
+</script>
 </body></html>
