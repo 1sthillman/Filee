@@ -70,3 +70,40 @@ Worker kodunda API token açık şekilde duruyor. Bu normal ve güvenlidir çün
 ---
 
 **Sorun mu var?** Worker deploy edilmedi mi, URL hatalı mı? Konsolu kontrol edin.
+
+
+---
+
+## Push Notification Kurulumu (Opsiyonel)
+
+Worker artık kilitli ekran bildirimleri için hazır. Push notification'ları aktif etmek için:
+
+1. **KV Namespace oluştur**:
+   ```bash
+   wrangler kv namespace create PUSH
+   ```
+   Çıktıyı `wrangler.toml` dosyasına ekle.
+
+2. **VAPID anahtarları üret ve secrets olarak ekle**:
+   ```bash
+   # Anahtarları üret
+   node -e "crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign']).then(async k=>{console.log('PRIV',JSON.stringify(await crypto.subtle.exportKey('jwk',k.privateKey)));console.log('PUB',Buffer.from(await crypto.subtle.exportKey('raw',k.publicKey)).toString('base64url'))})"
+   
+   # Secrets ekle
+   wrangler secret put VAPID_PRIV
+   wrangler secret put VAPID_PUB
+   wrangler secret put VAPID_SUB  # mailto:your@email.com
+   ```
+
+3. **Cron trigger ekle** (`wrangler.toml`):
+   ```toml
+   [triggers]
+   crons = ["* * * * *"]
+   ```
+
+4. **Deploy et**:
+   ```bash
+   wrangler deploy
+   ```
+
+Detaylı talimatlar için: `PUSH-NOTIFICATION-KURULUM.md`
