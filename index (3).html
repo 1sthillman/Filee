@@ -1366,7 +1366,7 @@ body.lk .cc{bottom:auto;top:calc(56px + env(safe-area-inset-top,0px))}.cc{width:
 <div class="sp"><div id="sm" class="mu" style="color:#fff;text-align:center">Kodu çerçeveye alın</div><form class="row" id="mf"><input class="in" id="mi" placeholder="Barkod veya PLU yazın" inputmode="numeric" autocomplete="off"><button class="bt o">Ara</button><button type="button" class="bt s" id="tc" data-a="tc" hidden>Fener</button><button type="button" class="bt s" data-a="sx">Kapat</button></form></div></div>
 <div id="t" role="status" hidden></div>
 <script>
-let deferredPrompt;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e});
+let deferredPrompt;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;if(!localStorage.getItem('pwaInstallDismissed')){const c=document.createElement('div');c.id='pwaCard';c.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1D6B44;color:#fff;padding:16px 24px;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,.3);z-index:9999;max-width:90%;text-align:center;font-family:Instrument Sans,sans-serif';c.innerHTML='<div style="font-size:16px;font-weight:600;margin-bottom:8px">📱 Uygulamayı Cihaza Yükle</div><div style="font-size:14px;margin-bottom:12px;opacity:.9">Hızlı erişim için ana ekrana ekle</div><button id="pwaY" style="background:#fff;color:#1D6B44;border:none;padding:10px 20px;border-radius:8px;font-weight:600;cursor:pointer;font-size:14px;margin-right:8px">Yükle</button><button id="pwaN" style="background:transparent;color:#fff;border:1px solid #fff;padding:10px 20px;border-radius:8px;font-weight:600;cursor:pointer;font-size:14px">Kapat</button>';document.body.appendChild(c);$('#pwaY').onclick=async()=>{if(deferredPrompt){deferredPrompt.prompt();const{outcome}=await deferredPrompt.userChoice;if(outcome==='accepted'){c.remove();localStorage.setItem('pwaInstalled','1')}deferredPrompt=null}};$('#pwaN').onclick=()=>{c.remove();localStorage.setItem('pwaInstallDismissed','1')}}});window.addEventListener('appinstalled',()=>{$('#pwaCard')?.remove();localStorage.setItem('pwaInstalled','1')});
 const SEED={"counts":[{"k":"2026-11-14|plu397","date":"2026-11-14","id":"plu397","crates":0,"loose":0.025,"z":0}],"ships":[{"id":"smwwsvtr8blx8","date":"2026-11-26","party":"","closed":false,"t":1795652076644,"lines":{}}],"pallets":[{"id":"plmwwsvtriyoy7","shipId":"smwwsvtr8blx8","name":"Palet A","t":1795652076654,"lines":{}}],"mprods":[{"id":"mpmwwsx72axobl","name":"St","plu":"","barcode":"0076950450479","kg":1,"u":"adet","cat":"Market","koliIci":1}],"extra":[{"k":"x|migAdet","v":1},{"k":"x|bak","v":"2026-11-26"}],"products":[["100","ISPANAK",5,"kg"],["109","TURP",5.5,"kg"],["11","GREYFURT",16,"kg"],["110","HAVUÇ",8,"kg"],["111","KEREVİZ",8,"kg"],["112","ZENCEFİL",5,"kg"],["113","PATATES",375,"kg"],["114","MİNİ PATATES",6,"kg"],["12","LİMON MAYER FİLE",0,""],["13","MANDALİNA",8,"kg"],["14","PORTAKAL",15,"kg"],["140","CEVİZ KABUKLU",0,""],["16","KESTANE",8,"kg"],["167","KOKTEYL DOMATES",8,"kg"],["18","ANKARA ARMUT",9,"kg"],["186","DOMATES ŞEKER 250 G PAKET",6,"adet"],["19","DEVECİ ARMUT",9,"kg"],["20","SANTA MARIA ARMUT",7,"kg"],["206","PANCAR",7.5,"kg"],["209","BRÜKSEL LAHANA PAKET",7,"adet"],["21","AYVA",9,"kg"],["22","GOLDEN ELMA",0,""],["220","AMASYA ELMA",6,"kg"],["23","GRANNY SMITH ELMA",14,"kg"],["231","FUJİ ELMA",16,"kg"],["24","STARKING ELMA",14,"kg"],["250","MANGO",12,"adet"],["264","KARMA ELMA",12,"kg"],["274","ALABAŞ TURP",6,"kg"],["282","KIRKAĞAÇ KAVUN",0,""],["284","KİVİ",6,"kg"],["3","İTHAL MUZ",20,"kg"],["300","DEMİRHİNDİ 225 GR PAKET",12,"adet"],["312","GALA ELMA",14,"kg"],["334","SIKMALIK PORTAKAL",14,"kg"],["386","MOR SOĞAN",10,"kg"],["387","GÜMÜŞ SOĞAN",15,"kg"],["397","FESLEĞEN 25 G",6,"adet"],["399","KEREVİZ SAPI",6,"adet"],["404","KIRMIZI MEKSİKA BİBERİ 250 G PAKET",6,"adet"],["405","BİBERİYE 25 G",6,"adet"],["410","MUŞMULA",6,"kg"],["412","BABY AVOKADO",0,""],["42","RED GLOBE ÜZÜM",6,"kg"],["420","ALTIN ÇİLEK 100 G",12,"adet"],["424","KUZU ISPANAK 500 G GREENADA",6,"adet"],["427","TATLI (TURUNCU) PATATES",6,"kg"],["43","SİYAH ÜZÜM",0,""],["44","NAR",9,"kg"],["444","SARIMSAK",5,"kg"],["448","ARPACIK SOĞAN",5,"kg"],["45","TRABZON HURMASI",7,"kg"],["458","PORTAKAL FİLE",28,"kg"],["471","MAYDANOZ",30,"adet"],["472","ROKA",20,"adet"],["474","AVOKADO 4'LÜ",10,"adet"],["48","KIRMIZI ERİK",5,"kg"],["482","KÜLTÜR MANTAR 400 G",10,"adet"],["483","KESTANE MANTAR 350 G",10,"adet"],["484","MANTAR IZGARALIK 1000 G",5,"adet"],["485","İSTİRİDYE (KAYIN) MANTAR 200 G",6,"adet"],["490","TARLA KABAK",0,""],["493","ARONYA PAKET 100 GR",12,"adet"],["5","AVOKADO",20,"adet"],["521","PATATES YEMEKLİK FİLE",18,"kg"],["522","PATATES KIZARTMALIK FİLE",16,"kg"],["523","SOĞAN YEMEKLİK",16,"kg"],["547","KARNABAHAR",11,"kg"],["548","KARNABAHAR",0,""],["550","KURU SOĞAN DÖKME",250,"kg"],["59","BROKOLİ",9,"kg"],["6","HİNDİSTAN CEVİZİ",5,"adet"],["60","MISIR",25,"adet"],["64","ÇARLİSTON BİBER",7.5,"kg"],["65","DOLMA BİBER",6.5,"kg"],["66","KALİFORNİA BİBER",2.5,"kg"],["67","KAPYA KIRMIZI BİBER",8,"kg"],["68","SİVRİ BİBER",7,"kg"],["69","KÖY BİBER",6.5,"kg"],["71","DOMATES",15,"kg"],["712","AKDENİZ SALATA 150 G PAKET",6,"adet"],["72","SALKIM DOMATES",5.5,"kg"],["729","BALKABAĞI",0,""],["73","PEMBE DOMATES",7.5,"kg"],["730","SATSUMA MANDALİNA",8,"kg"],["731","HAVUÇ PAKET",5,"kg"],["732","PIRASA PAKET",4,"kg"],["736","KIŞLIK KAVUN",15,"kg"],["75","ÇALI FASULYE",4.5,"kg"],["765","ÇEKİRDEKSİZ SULTANİ ÜZÜM",0,""],["766","SEMİZOTU PAKET 150 G",6,"adet"],["774","KARMA ARMUT",16,"kg"],["778","ÇİLEK TARLA",0,""],["78","KEMER PATLICAN",8,"kg"],["782","AVOKADO YEMEYE HAZIR",12,"adet"],["79","SALATALIK",15,"kg"],["80","ÇENGELKÖY SALATALIK",10,"kg"],["804","TARLA PATLICAN",0,""],["806","KAJUN PATATES 400G PATAMİNS",12,"adet"],["809","BABY MUZ",0,""],["81","SAKIZ KABAK",11,"kg"],["816","ÇEKİRDEKSİZ KIRMIZI ÜZÜM CRİMSON",6,"kg"],["817","LİMON ENTERDONAT",14,"kg"],["818","LİMON ENTERDONAT FİLE",18,"kg"],["82","BEYAZ LAHANA",11,"kg"],["821","KUZU KULAĞI PAKET 50 G",6,"adet"],["83","KIRMIZI LAHANA",12,"kg"],["833","DİKENLİ SALATALIK",6,"kg"],["834","AYIKLANMIŞ ISPANAK 700 G PAKET",6,"adet"],["84","PIRASA",12,"kg"],["844","PORTAKAL NAR SUYU 750 ML HARRAS",6,"adet"],["845","PORTAKAL SUYU 750 ML HARRAS",6,"adet"],["846","PORTAKAL MANGO SUYU 750 ML HARRAS",6,"adet"],["847","PORTAKAL HAVUÇ SUYU 750 ML HARRAS",6,"adet"],["848","PADRON BİBER 150 G PAKET",6,"adet"],["85","MARUL",6,"adet"],["853","TERE 50 G PAKET",4,"adet"],["856","PARMAK HAVUÇ PAKET 150 G",6,"adet"],["86","ICEBERG (ATOM)",6,"adet"],["87","KIVIRCIK MARUL",6,"adet"],["89","DEREOTU",16,"adet"],["90","NANE",10,"adet"],["95","SEMİZOTU",0,"adet"],["99","SOĞAN (TAZE)",15,"adet"]]};
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>(+n||0).toLocaleString('tr-TR',{maximumFractionDigits:2}),today=()=>new Date().toLocaleDateString('sv'),uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-3);
@@ -3574,43 +3574,3 @@ window.DEPO={silent,pkOpen,sqU,get SM(){return SM},voice,get D(){return D},dpars
 nav();if(isD())draw();
 })();
 </script></body></html>
-
-<script>
-/* PWA Install Prompt */
-let deferredPrompt;
-const installCard = document.createElement('div');
-installCard.id = 'pwaInstallCard';
-installCard.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1D6B44;color:#fff;padding:16px 24px;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,.3);z-index:9999;display:none;max-width:90%;text-align:center;font-family:Instrument Sans,sans-serif';
-installCard.innerHTML = '<div style="font-size:16px;font-weight:600;margin-bottom:8px">📱 Uygulamayı Cihaza Yükle</div><div style="font-size:14px;margin-bottom:12px;opacity:.9">Hızlı erişim için ana ekrana ekle</div><button id="pwaInstallBtn" style="background:#fff;color:#1D6B44;border:none;padding:10px 20px;border-radius:8px;font-weight:600;cursor:pointer;font-size:14px;margin-right:8px">Yükle</button><button id="pwaCloseBtn" style="background:transparent;color:#fff;border:1px solid #fff;padding:10px 20px;border-radius:8px;font-weight:600;cursor:pointer;font-size:14px">Kapat</button>';
-document.body.appendChild(installCard);
-
-window.addEventListener('beforeinstallprompt', (e) => {
-  e.preventDefault();
-  deferredPrompt = e;
-  if (!localStorage.getItem('pwaInstallDismissed')) {
-    installCard.style.display = 'block';
-  }
-});
-
-document.getElementById('pwaInstallBtn').addEventListener('click', async () => {
-  if (deferredPrompt) {
-    deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
-    if (outcome === 'accepted') {
-      installCard.style.display = 'none';
-      localStorage.setItem('pwaInstalled', 'true');
-    }
-    deferredPrompt = null;
-  }
-});
-
-document.getElementById('pwaCloseBtn').addEventListener('click', () => {
-  installCard.style.display = 'none';
-  localStorage.setItem('pwaInstallDismissed', 'true');
-});
-
-window.addEventListener('appinstalled', () => {
-  installCard.style.display = 'none';
-  localStorage.setItem('pwaInstalled', 'true');
-});
-</script>
