@@ -1848,7 +1848,7 @@ case'fav':U.fav=isFav(CP)?U.fav.filter(x=>x!=CP):U.fav.concat(CP);su();openProdu
 case'nxt':{const A=all(),i=A.findIndex(x=>x.id==CP),n=A.slice(i+1).concat(A.slice(0,i)).find(x=>!cnt(x.id));n?openProduct(n.id):(shut(),toast('Tüm ürünler sayıldı'));break}
 case'undo':undo();break;case'skip':$('#v').focus();break;case'mic':dictate();break;case'cshr':shareCount();break;case'cpy':copyShip();break;
 case'irsctl':openIrsControl();break;case'irsup':uploadXml();break;case'irsclose':shut();draw();break;case'irsclr':IR={xml:null,items:[],cmp:[]};shut();draw();toast('İrsaliye kontrolü temizlendi');break;
-case'ghetto':window.location.href='Ghetto-Control-Theme-Polished.html';break;
+case'ghetto':openIrsControl();break;
 case'th':case'z':U[a]=a=='z'?+v:v;su();look();menu();break;case'snd':case'hap':U[a]=U[a]?0:1;su();menu();break;
 case'tc':{const t=stm&&stm.getVideoTracks()[0];if(t){TO=!TO;t.applyConstraints({advanced:[{torch:!!TO}]}).catch(()=>{})}break}
 case'add':addTo(id,1);$('#pl').innerHTML=plist($('#pq').value);draw();break}}
