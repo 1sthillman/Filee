@@ -1691,6 +1691,79 @@ const seed=()=>norm({...SEED,products:SEED.products.map(([plu,name,kg,u,b])=>({i
 let healed=0;function load(){for(const k of[K,KB]){try{const t=rd(k);if(!t)continue;const d=JSON.parse(t);if(d&&Array.isArray(d.products)&&d.products.length){healed=k==KB;return norm(d)}}catch(e){}}healed=!!rd(K);return seed()}
 function save(){try{const o=rd(K);if(o)wr(KB,o);wr(K,JSON.stringify(S));const sv=$('#sv');if(sv)sv.textContent='Kaydedildi '+new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})}catch(e){toast('Kayıt yapılamadı, veri bellekte tutuluyor','e')}}
 let IR={xml:null,items:[],cmp:[]}; // İrsaliye kontrolü için global obje - sevk() fonksiyonundan önce tanımlanmalı
+const irsWarn=id=>{if(!IR.items.length)return null;const s=curShip();if(!s)return null;const p=all().find(x=>x.id==id);if(!p)return null;const tot=pals(s).reduce((t,pl)=>t+(pl.lines[id]||0),0),nm=String(p.name).toLowerCase().trim();const xml=IR.items.find(x=>p.barcode&&x.bc===p.barcode)||IR.items.find(x=>String(x.name).toLowerCase().trim()===nm);if(!xml||xml.koli==null)return null;const d=tot-xml.koli;return d===0?{t:'ok',m:'✓'}:d<0?{t:'warn',m:`⚠ ${-d} eksik`}:{t:'err',m:`❌ ${d} fazla`}};
+const irsColor=w=>w.t=='ok'?'#10b981':w.t=='warn'?'#f59e0b':'#ef4444';
+const irsBannerHtml=()=>IR.items.length?`<div style="background:linear-gradient(135deg,#667eea,#764ba2);color:white;padding:12px 14px;border-radius:10px;margin-bottom:10px;display:flex;align-items:center;gap:10px"><svg viewBox="0 0 24 24" style="width:22px;height:22px;stroke:white;fill:none;stroke-width:2;flex:none"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg><div style="flex:1"><b style="font-size:15px">İrsaliye Kontrolü Aktif</b><div style="opacity:0.95;font-size:13px;margin-top:2px">${IR.items.length} ürün • Gerçek zamanlı kontrol</div></div></div>`:'';
+const irsBarHtml=()=>`<div style="display:flex;gap:6px;margin-bottom:10px"><button class="bt" data-a="irsctl" style="flex:1;font-size:13px;padding:8px"><svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;margin-right:4px"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>İrsaliye</button><button class="bt s" data-a="ghetto" style="flex:1;font-size:13px;padding:8px"><svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;margin-right:4px"><path d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>Ghetto Control</button></div>`;
+/* ---- İrsaliye XML okuma, karşılaştırma ve kontrol penceresi (global kapsam) ---- */
+async function readXmlText(file){const bytes=await file.arrayBuffer(),head=new TextDecoder('windows-1252').decode(bytes.slice(0,300)),m=head.match(/encoding\s*=\s*["']([^"']+)["']/i);let enc=m?m[1]:'utf-8';try{return new TextDecoder(enc).decode(bytes)}catch(e){return new TextDecoder('utf-8').decode(bytes)}}
+function readXml(txt){
+ const d=new DOMParser().parseFromString(txt,'application/xml');
+ if(d.querySelector('parsererror'))throw Error('XML dosyası bozuk veya eksik.');
+ const lname=e=>(e.localName||e.nodeName.split(':').pop()||'').toLowerCase();
+ const all=(e,n)=>[...e.getElementsByTagName('*')].filter(x=>lname(x)===n.toLowerCase());
+ const first=(e,n)=>all(e,n)[0]||null;
+ const val=(e,n)=>{const x=first(e,n);return x?(x.textContent||'').trim():''};
+ const number=s=>{if(s==null||s==='')return NaN;let z=String(s).trim().replace(/\s/g,'');if(z.includes(',')&&z.includes('.'))z=z.lastIndexOf(',')>z.lastIndexOf('.')?z.replace(/\./g,'').replace(',','.'):z.replace(/,/g,'');else z=z.replace(',','.');const n=Number(z);return Number.isFinite(n)?n:NaN};
+ const textBy=(e,names)=>{for(const n of names){const v=val(e,n);if(v)return v}return''};
+ const docRoot=d.documentElement;
+ const known=['despatchline','invoiceline','orderline','receiptline','deliveryline','shipmentline','dispatchline','itemline','productline','lineitem'];
+ let lines=all(docRoot,'DespatchLine');
+ if(!lines.length){for(const n of known.slice(1)){lines=all(docRoot,n);if(lines.length)break}}
+ if(!lines.length){
+  const candidates=[...docRoot.getElementsByTagName('*')].filter(e=>e.children.length>0);
+  lines=candidates.filter(e=>{
+   const nm=textBy(e,['Name','ItemName','ProductName','Description','MaterialDescription']);
+   const q=textBy(e,['DeliveredQuantity','InvoicedQuantity','Quantity','Qty','Miktar','SevkMiktari','DispatchQuantity']);
+   return !!nm&&number(q)>0;
+  }).filter(e=>!candidates.some(child=>child!==e&&e.contains(child)&&textBy(child,['Name','ItemName','ProductName','Description','MaterialDescription'])&&number(textBy(child,['DeliveredQuantity','InvoicedQuantity','Quantity','Qty','Miktar','SevkMiktari','DispatchQuantity']))>0));
+ }
+ if(!lines.length)throw Error('XML içinde ürün satırı bulunamadı.');
+ const items=lines.map((l,ix)=>{
+  const item=first(l,'Item')||first(l,'Product')||first(l,'Material')||l;
+  const name=textBy(item,['Name','ItemName','ProductName','Description','MaterialDescription'])||textBy(l,['Name','ItemName','ProductName','Description']);
+  const codeNodes=['SellersItemIdentification','StandardItemIdentification','BuyersItemIdentification','ManufacturersItemIdentification','ItemIdentification','ProductCode','Barcode','GTIN','EAN'];
+  let codes=[];for(const n of codeNodes){const x=first(item,n);if(x){const z=val(x,'ID')||x.textContent.trim();if(z)codes.push(z)}}
+  ['Barcode','GTIN','EAN','ItemCode','ProductCode','SellersItemID'].forEach(n=>{const z=val(item,n)||val(l,n);if(z)codes.push(z)});
+  const bc=(codes.join(' ').match(/(?<!\d)(?:\d{8}|\d{12,14})(?!\d)/)||[])[0]||null;
+  const qtyText=textBy(l,['DeliveredQuantity','InvoicedQuantity','ActualDeliveryQuantity','Quantity','Qty','Miktar','SevkMiktari','DispatchQuantity']);
+  const quantity=number(qtyText);
+  const props=all(l,'AdditionalItemProperty').map(x=>({name:val(x,'Name'),value:val(x,'Value')}));
+  const fields=[...l.getElementsByTagName('*')].map(x=>({name:lname(x),value:(x.textContent||'').trim()})).filter(x=>x.value&&x.value.length<100);
+  const norm=s=>String(s||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]/g,'');
+  const findField=patterns=>{
+   for(const p of patterns){const hit=props.find(x=>p.test(norm(x.name)));if(hit&&Number.isFinite(number(hit.value)))return{value:number(hit.value)}}
+   for(const p of patterns){const hit=fields.find(x=>p.test(x.name)&&Number.isFinite(number(x.value)));if(hit)return{value:number(hit.value)}}
+   return null;
+  };
+  const carton=findField([/^(koliadedi|kolisayisi|koliadet|koli|k?ad|caseqty|cartonqty|packagecount|numberofpackages|packcount)$/,/koli.*(adet|sayi|miktar)|((adet|sayi).*)koli/]);
+  const packSize=findField([/^(koliici|koliicimiktar|kici|icadet|unitspercase|itemsperpack|packsize)$/,/koli.*ici|bir.*kolide/]);
+  let koli=carton?carton.value:null;
+  if(koli==null&&packSize&&quantity>0&&packSize.value>0){const c=quantity/packSize.value;if(Math.abs(c-Math.round(c))<.0001)koli=Math.round(c)}
+  return{bc,name:(name||('Ürün '+(ix+1))).trim(),koli:Number.isFinite(koli)&&koli>=0?koli:null,quantity:Number.isFinite(quantity)?quantity:null};
+ });
+ return{items};
+}
+// Sevkiyat ve XML karşılaştırması
+function compareShipmentXml(){const s=curShip();if(!s||!IR.items.length)return[];
+ const A=all(),shipItems=new Map();
+ pals(s).forEach(p=>{Object.entries(p.lines).forEach(([id,q])=>{const pr=A.find(x=>x.id==id);if(pr){const key=pr.barcode||pr.plu||pr.name;shipItems.set(key,{id:pr.id,name:pr.name,barcode:pr.barcode,koli:(shipItems.get(key)?.koli||0)+q,plu:pr.plu})}})});
+ const xmlItems=new Map();IR.items.forEach(x=>{const key=x.bc||x.name;xmlItems.set(key,x)});
+ const result=[];
+ shipItems.forEach((s,k)=>{const x=xmlItems.get(k)||xmlItems.get(s.barcode)||xmlItems.get(s.name);if(x){const diff=s.koli-(x.koli||0);result.push({name:s.name,barcode:s.barcode,ship:s.koli,xml:x.koli||0,diff,status:diff===0?'ok':diff<0?'eksik':'fazla'});xmlItems.delete(k);xmlItems.delete(s.barcode);xmlItems.delete(s.name)}else{result.push({name:s.name,barcode:s.barcode,ship:s.koli,xml:0,diff:s.koli,status:'fazla'})}});
+ xmlItems.forEach(x=>{result.push({name:x.name,barcode:x.bc,ship:0,xml:x.koli||0,diff:-(x.koli||0),status:'eksik'})});
+ return result.sort((a,b)=>a.status==='ok'?1:b.status==='ok'?-1:Math.abs(b.diff)-Math.abs(a.diff))}
+// İrsaliye kontrolü arayüzünü aç
+function openIrsControl(){const s=curShip();if(!s){toast('Önce bir sevkiyat seçin veya oluşturun','e');return}
+ if(IR.items.length)IR.cmp=compareShipmentXml();
+ open(`<div class="hd" style="background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:white;padding:24px"><div><h2 style="color:white">İrsaliye Kontrolü</h2><div class="mu" style="color:rgba(255,255,255,0.9)">Sevkiyat: ${esc(s.date)} ${esc(s.party||'')}</div></div><button class="ib" data-a="irsclose" aria-label="Kapat" style="background:rgba(255,255,255,0.2);border:none">${I('x')}</button></div>
+<div class="bx"><h3>XML Dosyası Yükle</h3><p class="mu">Firmanın gönderdiği e-irsaliye XML dosyasını yükleyin. Sistem otomatik olarak sevkiyatla karşılaştıracak.</p><label class="bt" style="display:grid;place-items:center;width:100%;margin-top:12px">XML Dosyası Seç<input type="file" id="xmlfile" accept=".xml,application/xml,text/xml" hidden></label>${IR.items.length?`<div class="mu" style="margin-top:12px;color:#059669;font-weight:600">${I('check')} ${IR.items.length} ürün yüklendi</div><button class="bt s" data-a="irsclr" style="width:100%;margin-top:8px">Kontrolü temizle</button>`:''}</div>
+${IR.cmp.length?`<div class="bx" style="background:#f9fafb"><h3>Karşılaştırma Sonuçları</h3><div style="margin-bottom:12px"><span class="mu" style="display:inline-flex;align-items:center;gap:6px;margin-right:16px"><span style="width:12px;height:12px;border-radius:50%;background:#ef4444"></span>${IR.cmp.filter(x=>x.status=='eksik').length} eksik</span><span class="mu" style="display:inline-flex;align-items:center;gap:6px;margin-right:16px"><span style="width:12px;height:12px;border-radius:50%;background:#3b82f6"></span>${IR.cmp.filter(x=>x.status=='fazla').length} fazla</span><span class="mu" style="display:inline-flex;align-items:center;gap:6px"><span style="width:12px;height:12px;border-radius:50%;background:#10b981"></span>${IR.cmp.filter(x=>x.status=='ok').length} eşleşen</span></div>${IR.cmp.map(x=>`<div class="rw" style="border-left:4px solid ${x.status=='ok'?'#10b981':x.status=='eksik'?'#ef4444':'#3b82f6'};padding:12px;margin-bottom:8px;background:white;border-radius:8px"><div class="tx"><div class="nm">${esc(x.name)}</div><div class="mu">Sevkiyat: ${x.ship} koli · XML: ${x.xml} koli${x.diff!==0?` · Fark: ${Math.abs(x.diff)} koli ${x.status=='eksik'?'eksik':'fazla'}`:''}</div></div>${x.status!='ok'?`<span style="padding:6px 12px;border-radius:6px;font-size:13px;font-weight:600;background:${x.status=='eksik'?'#fee2e2;color:#991b1b':'#dbeafe;color:#1e40af'}">${x.status=='eksik'?'EKSİK':'FAZLA'}</span>`:''}</div>`).join('')}</div>`:''}`)}
+// XML dosyası yükle
+function uploadXml(){const f=$('#xmlfile');if(!f||!f.files[0]){toast('Dosya seçilmedi','e');return}
+ const file=f.files[0];toast('XML okunuyor...');
+ readXmlText(file).then(txt=>{try{const result=readXml(txt);IR.xml=txt;IR.items=result.items;IR.cmp=compareShipmentXml();toast(`${IR.items.length} ürün başarıyla yüklendi`);draw();openIrsControl()}catch(e){toast('XML okunamadı: '+(e.message||'Bilinmeyen hata'),'e');console.error(e)}}).catch(e=>{toast('Dosya okunamadı','e');console.error(e)})}
+
 let S=load(),U={tab:'urun',date:today(),qr:false,f:'all',cf:'all',q:'',ship:'',pal:'',fav:[],th:'auto',z:1,snd:1,hap:1};try{Object.assign(U,JSON.parse(rd(KU)||'{}'))}catch(e){}U.q='';if(!/^\d{4}-\d\d-\d\d$/.test(U.date))U.date=today();
 const su=()=>wr(KU,JSON.stringify(U)),SHW=new Set,SQ=new Set;let CP=null;
 const all=()=>S.products.concat(S.mprods.filter(m=>m.id&&m.name).map(m=>({id:String(m.id),name:m.name,plu:String(m.plu||''),barcode:String(m.barcode||''),kg:+m.koliIci||+m.kg||0,u:m.u,sc:String(m.sc||'')}) )).sort((a,b)=>trCmp(a.name,b.name));
@@ -1774,7 +1847,7 @@ case'q1':{const c1=cnt(id),n1=(c1?c1.crates:0)+1;setCnt(id,{crates:n1});fb(1);if
 case'fav':U.fav=isFav(CP)?U.fav.filter(x=>x!=CP):U.fav.concat(CP);su();openProduct(CP);break;
 case'nxt':{const A=all(),i=A.findIndex(x=>x.id==CP),n=A.slice(i+1).concat(A.slice(0,i)).find(x=>!cnt(x.id));n?openProduct(n.id):(shut(),toast('Tüm ürünler sayıldı'));break}
 case'undo':undo();break;case'skip':$('#v').focus();break;case'mic':dictate();break;case'cshr':shareCount();break;case'cpy':copyShip();break;
-case'irsctl':openIrsControl();break;case'irsup':uploadXml();break;case'irsclose':shut();IR={xml:null,items:[],cmp:[]};break;
+case'irsctl':openIrsControl();break;case'irsup':uploadXml();break;case'irsclose':shut();draw();break;case'irsclr':IR={xml:null,items:[],cmp:[]};shut();draw();toast('İrsaliye kontrolü temizlendi');break;
 case'ghetto':window.location.href='Ghetto-Control-Theme-Polished.html';break;
 case'th':case'z':U[a]=a=='z'?+v:v;su();look();menu();break;case'snd':case'hap':U[a]=U[a]?0:1;su();menu();break;
 case'tc':{const t=stm&&stm.getVideoTracks()[0];if(t){TO=!TO;t.applyConstraints({advanced:[{torch:!!TO}]}).catch(()=>{})}break}
@@ -2771,8 +2844,9 @@ function pkRef(c){const pn=$('#pn'),st=pn?pn.scrollTop:0,l=$('#pl');if(l)l.inner
 const _pf2=pnForm;pnForm=function(id){if(!PKF)X.fs=0;PKF=0;_pf2(id)};
 sevk=function(){let s=curShip();if(!s){newShip();s=curShip()}if(!pals(s).length){addPal(s);save()}const pl=curPal(s),ro=s.closed,A=all(),g=aggShip(s);pl.ex=pl.ex||{};
 const ids=[...new Set([...Object.keys(pl.lines),...Object.keys(pl.ex)])].filter(id=>A.some(p=>p.id==id)).sort((a,b)=>trCmp((A.find(x=>x.id==a)||{}).name,(A.find(x=>x.id==b)||{}).name));
-const row=id=>{const p=A.find(x=>x.id==id),q=pl.lines[id]||0,e=pl.ex[id]||0,t=q*p.kg+e;return`<div class="rw" data-sid="${esc(id)}" style="cursor:default;flex-wrap:wrap;row-gap:8px">${thumb(p)}<div class="tx" data-a="prod" data-id="${esc(id)}" style="cursor:pointer"><div class="nm">${esc(p.name)}</div><div class="mu">PLU ${esc(p.plu||'-')}${q?` · ${q} koli`:''}${e?` · ${fmt(e)} ${un(p)} serbest`:''}</div></div><div class="rr"><b>${fmt(t)}</b> <span class="mu">${un(p)}</span></div>${ro?'':`<div style="flex-basis:100%;display:flex;gap:10px;align-items:center;justify-content:space-between"><div class="st"><button data-a="ld" data-id="${esc(id)}" aria-label="Koli azalt">${I('minus',18)}</button><input class="qi" data-a="n" data-id="${esc(id)}" type="number" min="0" inputmode="numeric" value="${q}" aria-label="Koli adedi"><button data-a="li" data-id="${esc(id)}" aria-label="Koli artır">${I('plus',18)}</button><span class="mu">koli</span></div><div class="st"><input class="in" data-a="exn" data-id="${esc(id)}" type="number" step="any" min="0" inputmode="decimal" value="${e||''}" placeholder="0" aria-label="Serbest miktar" style="width:88px;height:40px;text-align:right"><span class="mu">${un(p)}</span></div></div>`}</div>`};
+const row=id=>{const p=A.find(x=>x.id==id),q=pl.lines[id]||0,e=pl.ex[id]||0,t=q*p.kg+e,w=irsWarn(id);return`<div class="rw" data-sid="${esc(id)}" style="cursor:default;flex-wrap:wrap;row-gap:8px${w?`;border-left:4px solid ${irsColor(w)}`:''}">${thumb(p)}<div class="tx" data-a="prod" data-id="${esc(id)}" style="cursor:pointer"><div class="nm">${esc(p.name)}</div><div class="mu">PLU ${esc(p.plu||'-')}${q?` · ${q} koli`:''}${e?` · ${fmt(e)} ${un(p)} serbest`:''}${w?' · '+w.m:''}</div></div><div class="rr"><b>${fmt(t)}</b> <span class="mu">${un(p)}</span></div>${ro?'':`<div style="flex-basis:100%;display:flex;gap:10px;align-items:center;justify-content:space-between"><div class="st"><button data-a="ld" data-id="${esc(id)}" aria-label="Koli azalt">${I('minus',18)}</button><input class="qi" data-a="n" data-id="${esc(id)}" type="number" min="0" inputmode="numeric" value="${q}" aria-label="Koli adedi"><button data-a="li" data-id="${esc(id)}" aria-label="Koli artır">${I('plus',18)}</button><span class="mu">koli</span></div><div class="st"><input class="in" data-a="exn" data-id="${esc(id)}" type="number" step="any" min="0" inputmode="decimal" value="${e||''}" placeholder="0" aria-label="Serbest miktar" style="width:88px;height:40px;text-align:right"><span class="mu">${un(p)}</span></div></div>`}</div>`};
 return`<div class="hero"><div class="hr"><select class="in" id="ss" style="width:auto;flex:1">${S.ships.slice().sort((a,b)=>(b.t||0)-(a.t||0)).map(x=>`<option value="${esc(x.id)}"${x.id==s.id?' selected':''}>${x.date} ${esc(x.party||'Adsız sevkiyat')}${x.closed?' (kapalı)':''}</option>`).join('')}</select><button class="bt s" data-a="ns">Yeni</button></div><input class="in" id="pt" placeholder="Alıcı veya sevk yeri" value="${esc(s.party)}"${ro?' disabled':''}><div class="num" style="margin-top:12px">${wt(g.L,g.E)}</div><small>${ro?'Sevkiyat kapalı':'Açık sevkiyat'}, ${pals(s).length} palet</small></div>
+${irsBannerHtml()}${irsBarHtml()}
 <div class="cps">${pals(s).map(p=>`<button class="cp${p.id==pl.id?' on':''}" data-a="pal" data-v="${esc(p.id)}">${esc(p.name)}</button>`).join('')}${ro?'':`<button class="cp" data-a="np" aria-label="Yeni palet">${I('plus',16)}</button>`}</div>
 ${ro?'':`<div class="acts" style="margin:0 0 10px"><button class="bt" data-a="pick" style="flex:1">Ürün ekle</button></div><div class="tm"><textarea id="tq" placeholder="Barkod miktar koli" rows="1" inputmode="text" autocomplete="off" aria-label="Terminal girişi"></textarea></div>`}
 ${ids.map(row).join('')||`<div class="em">${esc(pl.name)} boş. Ürün ekleyin, barkod okutun ya da terminal satırı girin.</div>`}
@@ -2784,7 +2858,7 @@ save();su();fb(!bad.length);draw();setTimeout(()=>{const i=$('#tq');i&&i.focus()
 document.addEventListener('keydown',e=>{const t=e.target;if(t.id!='tq')return;if(e.key=='Enter'&&!e.shiftKey){e.preventDefault();const v=t.value;t.value='';if(v.trim())termRun(v)}else if(e.key=='Tab'){e.preventDefault();t.setRangeText(' ',t.selectionStart,t.selectionEnd,'end')}});
 document.addEventListener('paste',e=>{if(e.target.id!='tq')return;const tx=(e.clipboardData||window.clipboardData).getData('text');if(/\n/.test(tx.trim())){e.preventDefault();termRun(tx)}});
 document.addEventListener('submit',e=>{if(e.target.id!='pkf')return;e.preventDefault();const l=pkRes();if(l[0])pkAdd(l[0].id,1,1);else toast('Ürün bulunamadı. Yeni ürün olarak ekleyebilirsiniz','e')});
-function sevkLive(id){const s=curShip(),pl=s&&curPal(s),p=all().find(x=>x.id==id);if(!s||!pl||!p)return;const q=pl.lines[id]||0,e=(pl.ex||{})[id]||0,t=q*p.kg+e,rw=$(`#v .rw[data-sid="${CSS.escape(String(id))}"]`);if(rw){const mu=rw.querySelector('.tx .mu'),rb=rw.querySelector('.rr b');if(mu)mu.textContent=`PLU ${p.plu||'-'}${q?` · ${q} koli`:''}${e?` · ${fmt(e)} ${un(p)} serbest`:''}`;if(rb)rb.textContent=fmt(t)}const g=aggShip(s),hn=$('#v .hero .num');if(hn)hn.textContent=wt(g.L,g.E)}
+function sevkLive(id){const s=curShip(),pl=s&&curPal(s),p=all().find(x=>x.id==id);if(!s||!pl||!p)return;const q=pl.lines[id]||0,e=(pl.ex||{})[id]||0,t=q*p.kg+e,rw=$(`#v .rw[data-sid="${CSS.escape(String(id))}"]`);if(rw){const w=irsWarn(id),mu=rw.querySelector('.tx .mu'),rb=rw.querySelector('.rr b');rw.style.borderLeft=w?'4px solid '+irsColor(w):'';if(mu)mu.textContent=`PLU ${p.plu||'-'}${q?` · ${q} koli`:''}${e?` · ${fmt(e)} ${un(p)} serbest`:''}${w?' · '+w.m:''}`;if(rb)rb.textContent=fmt(t)}const g=aggShip(s),hn=$('#v .hero .num');if(hn)hn.textContent=wt(g.L,g.E)}
 document.addEventListener('input',e=>{const t=e.target,a=t.dataset&&t.dataset.a,id=t.dataset&&t.dataset.id;if(!a||!id)return;try{if(a=='pkq'){const s=curShip(),pl=s&&curPal(s);if(!s||s.closed||!pl)return;const v=Math.max(0,Math.round(+t.value||0));v?pl.lines[id]=v:delete pl.lines[id];save();if(v){U.rc=[id,...(U.rc||[]).filter(x=>x!=id)].slice(0,12);su()}pkSync(id)}else if(a=='n'){const s=curShip(),pl=s&&curPal(s);if(!s||s.closed||!pl)return;const v=Math.max(0,Math.round(+t.value||0));v?pl.lines[id]=v:delete pl.lines[id];save();sevkLive(id)}else if(a=='exn'){const s=curShip(),pl=s&&curPal(s);if(!s||s.closed||!pl)return;const v=Math.max(0,r2(parseFloat(String(t.value).replace(',','.'))||0));pl.ex=pl.ex||{};v?pl.ex[id]=v:delete pl.ex[id];save();sevkLive(id)}}catch(err){heal(err)}});
 document.addEventListener('change',e=>{const t=e.target,a=t.dataset&&t.dataset.a,id=t.dataset&&t.dataset.id;if(!a||!id)return;try{if(a=='exn'){const s=curShip(),pl=curPal(s),v=Math.max(0,r2(parseFloat(String(t.value).replace(',','.'))||0));pl.ex=pl.ex||{};v?pl.ex[id]=v:delete pl.ex[id];save();draw()}else if(a=='pkq'){const s=curShip(),pl=s&&curPal(s);if(!s||s.closed||!pl)return;const v=Math.max(0,Math.round(+t.value||0));v?pl.lines[id]=v:delete pl.lines[id];save();pkSync(id)}}catch(err){heal(err)}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,v=b.dataset.v,id=b.dataset.id;try{
@@ -3463,72 +3537,6 @@ function learn(id,raw,prop,fin){if(!(raw>0)||!(fin>=0))return;if(Math.abs(fin-pr
 
 /* ---------- İRSALİYE KONTROLÜ ---------- */
 // XML okuma fonksiyonu - basitleştirilmiş versiyon
-async function readXmlText(file){const bytes=await file.arrayBuffer(),head=new TextDecoder('windows-1252').decode(bytes.slice(0,300)),m=head.match(/encoding\s*=\s*["']([^"']+)["']/i);let enc=m?m[1]:'utf-8';try{return new TextDecoder(enc).decode(bytes)}catch(e){return new TextDecoder('utf-8').decode(bytes)}}
-function readXml(txt){
- const d=new DOMParser().parseFromString(txt,'application/xml');
- if(d.querySelector('parsererror'))throw Error('XML dosyası bozuk veya eksik.');
- const lname=e=>(e.localName||e.nodeName.split(':').pop()||'').toLowerCase();
- const all=(e,n)=>[...e.getElementsByTagName('*')].filter(x=>lname(x)===n.toLowerCase());
- const first=(e,n)=>all(e,n)[0]||null;
- const val=(e,n)=>{const x=first(e,n);return x?(x.textContent||'').trim():''};
- const number=s=>{if(s==null||s==='')return NaN;let z=String(s).trim().replace(/\s/g,'');if(z.includes(',')&&z.includes('.'))z=z.lastIndexOf(',')>z.lastIndexOf('.')?z.replace(/\./g,'').replace(',','.'):z.replace(/,/g,'');else z=z.replace(',','.');const n=Number(z);return Number.isFinite(n)?n:NaN};
- const textBy=(e,names)=>{for(const n of names){const v=val(e,n);if(v)return v}return''};
- const docRoot=d.documentElement;
- const known=['despatchline','invoiceline','orderline','receiptline','deliveryline','shipmentline','dispatchline','itemline','productline','lineitem'];
- let lines=all(docRoot,'DespatchLine');
- if(!lines.length){for(const n of known.slice(1)){lines=all(docRoot,n);if(lines.length)break}}
- if(!lines.length){
-  const candidates=[...docRoot.getElementsByTagName('*')].filter(e=>e.children.length>0);
-  lines=candidates.filter(e=>{
-   const nm=textBy(e,['Name','ItemName','ProductName','Description','MaterialDescription']);
-   const q=textBy(e,['DeliveredQuantity','InvoicedQuantity','Quantity','Qty','Miktar','SevkMiktari','DispatchQuantity']);
-   return !!nm&&number(q)>0;
-  }).filter(e=>!candidates.some(child=>child!==e&&e.contains(child)&&textBy(child,['Name','ItemName','ProductName','Description','MaterialDescription'])&&number(textBy(child,['DeliveredQuantity','InvoicedQuantity','Quantity','Qty','Miktar','SevkMiktari','DispatchQuantity']))>0));
- }
- if(!lines.length)throw Error('XML içinde ürün satırı bulunamadı.');
- const items=lines.map((l,ix)=>{
-  const item=first(l,'Item')||first(l,'Product')||first(l,'Material')||l;
-  const name=textBy(item,['Name','ItemName','ProductName','Description','MaterialDescription'])||textBy(l,['Name','ItemName','ProductName','Description']);
-  const codeNodes=['SellersItemIdentification','StandardItemIdentification','BuyersItemIdentification','ManufacturersItemIdentification','ItemIdentification','ProductCode','Barcode','GTIN','EAN'];
-  let codes=[];for(const n of codeNodes){const x=first(item,n);if(x){const z=val(x,'ID')||x.textContent.trim();if(z)codes.push(z)}}
-  ['Barcode','GTIN','EAN','ItemCode','ProductCode','SellersItemID'].forEach(n=>{const z=val(item,n)||val(l,n);if(z)codes.push(z)});
-  const bc=(codes.join(' ').match(/(?<!\d)(?:\d{8}|\d{12,14})(?!\d)/)||[])[0]||null;
-  const qtyText=textBy(l,['DeliveredQuantity','InvoicedQuantity','ActualDeliveryQuantity','Quantity','Qty','Miktar','SevkMiktari','DispatchQuantity']);
-  const quantity=number(qtyText);
-  const props=all(l,'AdditionalItemProperty').map(x=>({name:val(x,'Name'),value:val(x,'Value')}));
-  const fields=[...l.getElementsByTagName('*')].map(x=>({name:lname(x),value:(x.textContent||'').trim()})).filter(x=>x.value&&x.value.length<100);
-  const norm=s=>String(s||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]/g,'');
-  const findField=patterns=>{
-   for(const p of patterns){const hit=props.find(x=>p.test(norm(x.name)));if(hit&&Number.isFinite(number(hit.value)))return{value:number(hit.value)}}
-   for(const p of patterns){const hit=fields.find(x=>p.test(x.name)&&Number.isFinite(number(x.value)));if(hit)return{value:number(hit.value)}}
-   return null;
-  };
-  const carton=findField([/^(koliadedi|kolisayisi|koliadet|koli|k?ad|caseqty|cartonqty|packagecount|numberofpackages|packcount)$/,/koli.*(adet|sayi|miktar)|((adet|sayi).*)koli/]);
-  const packSize=findField([/^(koliici|koliicimiktar|kici|icadet|unitspercase|itemsperpack|packsize)$/,/koli.*ici|bir.*kolide/]);
-  let koli=carton?carton.value:null;
-  if(koli==null&&packSize&&quantity>0&&packSize.value>0){const c=quantity/packSize.value;if(Math.abs(c-Math.round(c))<.0001)koli=Math.round(c)}
-  return{bc,name:(name||('Ürün '+(ix+1))).trim(),koli:Number.isFinite(koli)&&koli>=0?koli:null,quantity:Number.isFinite(quantity)?quantity:null};
- });
- return{items};
-}
-// Sevkiyat ve XML karşılaştırması
-function compareShipmentXml(){const s=curShip();if(!s||!IR.items.length)return[];
- const A=all(),shipItems=new Map();
- pals(s).forEach(p=>{Object.entries(p.lines).forEach(([id,q])=>{const pr=A.find(x=>x.id==id);if(pr){const key=pr.barcode||pr.plu||pr.name;shipItems.set(key,{id:pr.id,name:pr.name,barcode:pr.barcode,koli:(shipItems.get(key)?.koli||0)+q,plu:pr.plu})}})});
- const xmlItems=new Map();IR.items.forEach(x=>{const key=x.bc||x.name;xmlItems.set(key,x)});
- const result=[];
- shipItems.forEach((s,k)=>{const x=xmlItems.get(k)||xmlItems.get(s.barcode)||xmlItems.get(s.name);if(x){const diff=s.koli-(x.koli||0);result.push({name:s.name,barcode:s.barcode,ship:s.koli,xml:x.koli||0,diff,status:diff===0?'ok':diff>0?'eksik':'fazla'});xmlItems.delete(k);xmlItems.delete(s.barcode);xmlItems.delete(s.name)}else{result.push({name:s.name,barcode:s.barcode,ship:s.koli,xml:0,diff:s.koli,status:'eksik'})}});
- xmlItems.forEach(x=>{result.push({name:x.name,barcode:x.bc,ship:0,xml:x.koli||0,diff:-(x.koli||0),status:'fazla'})});
- return result.sort((a,b)=>a.status==='ok'?1:b.status==='ok'?-1:Math.abs(b.diff)-Math.abs(a.diff))}
-// İrsaliye kontrolü arayüzünü aç
-function openIrsControl(){const s=curShip();if(!s){toast('Önce bir sevkiyat seçin veya oluşturun','e');return}
- open(`<div class="hd" style="background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:white;padding:24px"><div><h2 style="color:white">İrsaliye Kontrolü</h2><div class="mu" style="color:rgba(255,255,255,0.9)">Sevkiyat: ${esc(s.date)} ${esc(s.party||'')}</div></div><button class="ib" data-a="irsclose" aria-label="Kapat" style="background:rgba(255,255,255,0.2);border:none">${I('x')}</button></div>
-<div class="bx"><h3>XML Dosyası Yükle</h3><p class="mu">Firmanın gönderdiği e-irsaliye XML dosyasını yükleyin. Sistem otomatik olarak sevkiyatla karşılaştıracak.</p><label class="bt" style="display:grid;place-items:center;width:100%;margin-top:12px">XML Dosyası Seç<input type="file" id="xmlfile" accept=".xml,application/xml,text/xml" hidden></label>${IR.items.length?`<div class="mu" style="margin-top:12px;color:#059669;font-weight:600">${I('check')} ${IR.items.length} ürün yüklendi</div>`:''}</div>
-${IR.cmp.length?`<div class="bx" style="background:#f9fafb"><h3>Karşılaştırma Sonuçları</h3><div style="margin-bottom:12px"><span class="mu" style="display:inline-flex;align-items:center;gap:6px;margin-right:16px"><span style="width:12px;height:12px;border-radius:50%;background:#ef4444"></span>${IR.cmp.filter(x=>x.status=='eksik').length} eksik</span><span class="mu" style="display:inline-flex;align-items:center;gap:6px;margin-right:16px"><span style="width:12px;height:12px;border-radius:50%;background:#3b82f6"></span>${IR.cmp.filter(x=>x.status=='fazla').length} fazla</span><span class="mu" style="display:inline-flex;align-items:center;gap:6px"><span style="width:12px;height:12px;border-radius:50%;background:#10b981"></span>${IR.cmp.filter(x=>x.status=='ok').length} eşleşen</span></div>${IR.cmp.map(x=>`<div class="rw" style="border-left:4px solid ${x.status=='ok'?'#10b981':x.status=='eksik'?'#ef4444':'#3b82f6'};padding:12px;margin-bottom:8px;background:white;border-radius:8px"><div class="tx"><div class="nm">${esc(x.name)}</div><div class="mu">Sevkiyat: ${x.ship} koli · XML: ${x.xml} koli${x.diff!==0?` · Fark: ${Math.abs(x.diff)} koli ${x.status=='eksik'?'eksik':'fazla'}`:''}</div></div>${x.status!='ok'?`<span style="padding:6px 12px;border-radius:6px;font-size:13px;font-weight:600;background:${x.status=='eksik'?'#fee2e2;color:#991b1b':'#dbeafe;color:#1e40af'}">${x.status=='eksik'?'EKSİK':'FAZLA'}</span>`:''}</div>`).join('')}</div>`:''}`)}
-// XML dosyası yükle
-function uploadXml(){const f=$('#xmlfile');if(!f||!f.files[0]){toast('Dosya seçilmedi','e');return}
- const file=f.files[0];toast('XML okunuyor...');
- readXmlText(file).then(txt=>{try{const result=readXml(txt);IR.xml=txt;IR.items=result.items;IR.cmp=compareShipmentXml();toast(`${IR.items.length} ürün başarıyla yüklendi`);openIrsControl()}catch(e){toast('XML okunamadı: '+(e.message||'Bilinmeyen hata'),'e');console.error(e)}}).catch(e=>{toast('Dosya okunamadı','e');console.error(e)})}
 
 /* ---------- durum ve arayüz ---------- */
 const G={mode:'',pid:'',img:null,busy:0,run:0,res:null,rows:null,depth:1,layers:1,err:'',stage:'',from:'',det:null,back:'',q:'',tp:0};
