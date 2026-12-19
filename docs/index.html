@@ -1690,6 +1690,7 @@ o.pallets=o.pallets.filter(p=>p.id&&o.ships.some(s=>s.id==p.shipId)).map(p=>({..
 const seed=()=>norm({...SEED,products:SEED.products.map(([plu,name,kg,u,b])=>({id:'plu'+plu,name,plu,barcode:b||'411'+plu.padStart(5,'0'),kg,...(u?{u}:{})}))});
 let healed=0;function load(){for(const k of[K,KB]){try{const t=rd(k);if(!t)continue;const d=JSON.parse(t);if(d&&Array.isArray(d.products)&&d.products.length){healed=k==KB;return norm(d)}}catch(e){}}healed=!!rd(K);return seed()}
 function save(){try{const o=rd(K);if(o)wr(KB,o);wr(K,JSON.stringify(S));const sv=$('#sv');if(sv)sv.textContent='Kaydedildi '+new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})}catch(e){toast('Kayıt yapılamadı, veri bellekte tutuluyor','e')}}
+let IR={xml:null,items:[],cmp:[]}; // İrsaliye kontrolü için global obje - sevk() fonksiyonundan önce tanımlanmalı
 let S=load(),U={tab:'urun',date:today(),qr:false,f:'all',cf:'all',q:'',ship:'',pal:'',fav:[],th:'auto',z:1,snd:1,hap:1};try{Object.assign(U,JSON.parse(rd(KU)||'{}'))}catch(e){}U.q='';if(!/^\d{4}-\d\d-\d\d$/.test(U.date))U.date=today();
 const su=()=>wr(KU,JSON.stringify(U)),SHW=new Set,SQ=new Set;let CP=null;
 const all=()=>S.products.concat(S.mprods.filter(m=>m.id&&m.name).map(m=>({id:String(m.id),name:m.name,plu:String(m.plu||''),barcode:String(m.barcode||''),kg:+m.koliIci||+m.kg||0,u:m.u,sc:String(m.sc||'')}) )).sort((a,b)=>trCmp(a.name,b.name));
@@ -3461,7 +3462,6 @@ return{fill:Math.round(fill),reads:reads.map(Math.round),spread:Math.round(sprea
 function learn(id,raw,prop,fin){if(!(raw>0)||!(fin>=0))return;if(Math.abs(fin-prop)<=Math.max(.05*prop,.1))return;const r=Math.min(1.6,Math.max(.4,fin/raw)),c=C.cal[id]||{f:1,n:0};c.f=(c.n?c.f:1)*.55+r*.45;c.n=(c.n||0)+1;C.cal[id]=c;keep()}
 
 /* ---------- İRSALİYE KONTROLÜ ---------- */
-let IR={xml:null,items:[],cmp:[]};
 // XML okuma fonksiyonu - basitleştirilmiş versiyon
 async function readXmlText(file){const bytes=await file.arrayBuffer(),head=new TextDecoder('windows-1252').decode(bytes.slice(0,300)),m=head.match(/encoding\s*=\s*["']([^"']+)["']/i);let enc=m?m[1]:'utf-8';try{return new TextDecoder(enc).decode(bytes)}catch(e){return new TextDecoder('utf-8').decode(bytes)}}
 function readXml(txt){
